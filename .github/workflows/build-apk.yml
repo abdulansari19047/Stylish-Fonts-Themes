@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download project files
         run: |
-          curl -L -o /tmp/project.zip "https://muse.ai/files/1428224710375752/4596352137279042/wx4op295j3twlhpz0lzit4zv/StylishFontsThemes-Phase1-v3.zip"
+         curl -L -o /tmp/project.zip "https://muse.ai/files/1428224710375752/1901700537930667/ujkiil5t0ntjspbg1buf0hw7/StylishFontsThemes-Phase1-v4.zip"
           unzip -o /tmp/project.zip -d .
       - name: Save project files to repo
         run: |
