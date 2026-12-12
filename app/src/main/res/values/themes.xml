@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Framework Material theme only (no AndroidX / AppCompat dependency).
+         Phase 1 v2 hero look is light lavender; dark colors handled in code. -->
+    <style name="Theme.StylishFontsThemes" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F1FF</item>
+        <item name="android:navigationBarColor">#F5F1FF</item>
+    </style>
+</resources>

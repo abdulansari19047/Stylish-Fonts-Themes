@@ -1,0 +1,1558 @@
+package com.stylishfonts.themes
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextUtils
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.WindowInsets
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONArray
+
+/**
+ * Stylish Fonts & Themes — Phase 1 v2.
+ *
+ * Design (from the user's reference videos, original implementation):
+ * light lavender background, purple primary, pink-purple gradients,
+ * top bar with centred title + Premium pill, bottom navigation with
+ * Themes / Fonts / Mine / Settings.
+ *
+ * Single-activity app with programmatic UI and zero third-party
+ * dependencies. No permissions, no ads, no analytics, no network.
+ * The real keyboard arrives in Phase 2; themes picked here are saved
+ * and will carry over.
+ */
+class MainActivity : Activity() {
+
+    private enum class Tab(val label: String, val icon: String) {
+        THEMES("Themes", "🎨"),
+        FONTS("Fonts", "Aa"),
+        MINE("Mine", "💜"),
+        SETTINGS("Settings", "⚙️")
+    }
+
+    // ------------------------------------------------------------- Colors
+    private val darkMode: Boolean
+        get() = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private val colorBg: Int
+        get() = if (darkMode) Color.parseColor("#171126") else Color.parseColor("#F5F1FF")
+    private val colorCard: Int
+        get() = if (darkMode) Color.parseColor("#241A3E") else Color.WHITE
+    private val colorCardLavender: Int
+        get() = if (darkMode) Color.parseColor("#2C2050") else Color.parseColor("#EDE7FF")
+    private val colorText: Int
+        get() = if (darkMode) Color.parseColor("#F5F0FF") else Color.parseColor("#241536")
+    private val colorMuted: Int
+        get() = if (darkMode) Color.parseColor("#B9AED6") else Color.parseColor("#7A6FA0")
+    private val colorBar: Int
+        get() = if (darkMode) Color.parseColor("#1E1535") else Color.WHITE
+    private val colorAccent: Int = Color.parseColor("#7C4DFF")
+    private val colorAccent2: Int = Color.parseColor("#EC4899")
+    private val colorGold: Int = Color.parseColor("#F59E0B")
+
+    // -------------------------------------------------------------- State
+    private lateinit var prefs: SharedPreferences
+    private lateinit var titleView: TextView
+    private lateinit var promoBanner: LinearLayout
+    private lateinit var bottomNav: LinearLayout
+    private lateinit var contentLayout: LinearLayout
+    private lateinit var scrollView: ScrollView
+    private var fontsGrid: LinearLayout? = null
+    private var templatesLayout: LinearLayout? = null
+
+    private var currentTab: Tab = Tab.THEMES
+    private var inputText: String = ""
+    private var searchText: String = ""
+    private var testText: String = ""
+    private var themeCategory: String = "All"
+    private var fontCategory: String = "All"
+    private var heroIndex: Int = 0
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var pendingFontsRefresh: Runnable? = null
+    private var pendingTemplatesRefresh: Runnable? = null
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences("stylish_fonts_themes", Context.MODE_PRIVATE)
+
+        if (savedInstanceState != null) {
+            inputText = savedInstanceState.getString("input_text") ?: ""
+            testText = savedInstanceState.getString("test_text") ?: ""
+            searchText = savedInstanceState.getString("search_text") ?: ""
+            val savedThemeCategory = savedInstanceState.getString("theme_category")
+            if (savedThemeCategory != null &&
+                Themes.categories.any { it.first == savedThemeCategory }
+            ) {
+                themeCategory = savedThemeCategory
+            }
+            val savedFontCategory = savedInstanceState.getString("font_category")
+            if (savedFontCategory != null && savedFontCategory in fontCategories) {
+                fontCategory = savedFontCategory
+            }
+            heroIndex = savedInstanceState.getInt("hero_index", 0)
+            val savedTab = savedInstanceState.getString("tab")
+            if (savedTab != null) {
+                currentTab = try {
+                    Tab.valueOf(savedTab)
+                } catch (e: IllegalArgumentException) {
+                    Tab.THEMES
+                }
+            }
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colorBg)
+        }
+        root.addView(buildTopBar())
+
+        scrollView = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            isFillViewport = true
+        }
+        contentLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(24))
+        }
+        scrollView.addView(contentLayout)
+        root.addView(scrollView)
+
+        promoBanner = buildPromoBanner()
+        root.addView(promoBanner)
+
+        bottomNav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(colorBar)
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            elevation = dp(6).toFloat()
+        }
+        root.addView(bottomNav)
+
+        // Android 15+ (targetSdk 36) is edge-to-edge: keep the top bar
+        // below the status bar and the bottom nav above the gesture bar.
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(
+                    WindowInsets.Type.statusBars() or
+                        WindowInsets.Type.navigationBars()
+                )
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
+        setContentView(root)
+        refreshChrome()
+        refreshContent()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("input_text", inputText)
+        outState.putString("test_text", testText)
+        outState.putString("search_text", searchText)
+        outState.putString("theme_category", themeCategory)
+        outState.putString("font_category", fontCategory)
+        outState.putInt("hero_index", heroIndex)
+        outState.putString("tab", currentTab.name)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------- Top / bottom
+
+    private fun buildTopBar(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(colorBar)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            elevation = dp(2).toFloat()
+        }
+        // Our own "A✦" mark in a gradient rounded box.
+        bar.addView(TextView(this).apply {
+            text = "A✦"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = gradientBg(intArrayOf(colorAccent, colorAccent2), 12)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        })
+        titleView = TextView(this).apply {
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        bar.addView(titleView)
+        bar.addView(TextView(this).apply {
+            text = "👑 Premium"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = gradientBg(
+                intArrayOf(Color.parseColor("#F59E0B"), Color.parseColor("#EC4899")), 20
+            )
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setOnClickListener { showPremiumDialog() }
+        })
+        return bar
+    }
+
+    private fun buildPromoBanner(): LinearLayout {
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = gradientBg(intArrayOf(colorAccent2, colorAccent), 0)
+            setPadding(dp(16), dp(10), dp(8), dp(10))
+        }
+        banner.addView(TextView(this).apply {
+            text = "👑 Premium coming soon — all styles & themes, no ads"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+            setOnClickListener { showPremiumDialog() }
+        })
+        banner.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(4), dp(10), dp(4))
+            setOnClickListener {
+                prefs.edit().putBoolean("promo_dismissed_v2", true).apply()
+                promoBanner.visibility = View.GONE
+            }
+        })
+        return banner
+    }
+
+    private fun refreshChrome() {
+        titleView.text = currentTab.label
+        promoBanner.visibility =
+            if (prefs.getBoolean("promo_dismissed_v2", false)) View.GONE else View.VISIBLE
+        bottomNav.removeAllViews()
+        for (tab in Tab.entries) {
+            val selected = tab == currentTab
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(6), dp(4), dp(4))
+                background = if (selected) roundedBg(colorCardLavender, 16) else null
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                setOnClickListener {
+                    if (currentTab != tab) {
+                        currentTab = tab
+                        refreshChrome()
+                        refreshContent()
+                        scrollView.scrollTo(0, 0)
+                    }
+                }
+            }
+            item.addView(TextView(this).apply {
+                text = tab.icon
+                textSize = 19f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) colorAccent else colorMuted)
+            })
+            item.addView(TextView(this).apply {
+                text = tab.label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (selected) colorAccent else colorMuted)
+            })
+            bottomNav.addView(item)
+        }
+    }
+
+    private fun refreshContent() {
+        fontsGrid = null
+        templatesLayout = null
+        contentLayout.removeAllViews()
+        when (currentTab) {
+            Tab.THEMES -> buildThemesTab()
+            Tab.FONTS -> buildFontsTab()
+            Tab.MINE -> buildMineTab()
+            Tab.SETTINGS -> buildSettingsTab()
+        }
+    }
+
+    // ------------------------------------------------------------- Themes
+
+    private val heroPromos: List<Triple<String, String, String>> = listOf(
+        Triple("🎄 Christmas Themes are here", "Festive keyboards for the holidays", "Christmas"),
+        Triple("🐱 Cute Themes you will love", "Pastel keyboards with sweet emoji", "Cute"),
+        Triple("💜 Neon Nights Collection", "Glow-up your keyboard after dark", "Neon")
+    )
+
+    private fun buildThemesTab() {
+        // Hero banner (tap to see the next promo / jump to its category).
+        val (heroTitle, heroSub, heroCategory) = heroPromos[heroIndex % heroPromos.size]
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            background = gradientBg(
+                intArrayOf(colorAccent, colorAccent2), 20
+            )
+            elevation = dp(3).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+            setOnClickListener {
+                themeCategory = heroCategory
+                heroIndex++
+                refreshContent()
+            }
+        }
+        hero.addView(TextView(this).apply {
+            text = heroTitle
+            textSize = 20f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        hero.addView(TextView(this).apply {
+            text = heroSub
+            textSize = 14f
+            setTextColor(Color.parseColor("#F3E8FF"))
+            setPadding(0, dp(3), 0, dp(10))
+        })
+        val heroTheme = Themes.allThemes.firstOrNull { it.category == heroCategory }
+            ?: Themes.allThemes.first()
+        hero.addView(keyboardPreview(heroTheme, keyTextSize = 9f, keyHeightDp = 24))
+        hero.addView(TextView(this).apply {
+            text = heroPromos.indices.joinToString(" ") {
+                if (it == heroIndex % heroPromos.size) "●" else "○"
+            }
+            textSize = 11f
+            setTextColor(Color.WHITE)
+        })
+        contentLayout.addView(hero)
+
+        contentLayout.addView(chipRow(
+            Themes.categories.map { it.second },
+            Themes.categories.first { it.first == themeCategory }.second
+        ) { label ->
+            themeCategory = Themes.categories.first { it.second == label }.first
+            refreshContent()
+        })
+
+        val themes = Themes.allThemes.filter {
+            themeCategory == "All" || it.category == themeCategory
+        }
+        contentLayout.addView(sectionTitle(
+            "${themes.size} themes" +
+                if (themeCategory == "All") "" else " • $themeCategory"
+        ))
+        addTwoColumnRows(themes.map { themeCard(it) })
+
+        contentLayout.addView(emptyText(
+            "Pick a theme now — it is saved and will be ready when the " +
+                "keyboard arrives in the next update."
+        ))
+    }
+
+    private fun themeCard(theme: ThemeItem): View {
+        val selected = selectedThemeName() == theme.name
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = roundedBg(
+                colorCard, 16,
+                strokeColor = if (selected) colorAccent else null,
+                strokeWidthDp = if (selected) 2 else 1
+            )
+            elevation = dp(3).toFloat()
+            setOnClickListener { showThemeDialog(theme) }
+        }
+        // Varied heights give the grid a masonry feel like the reference.
+        val variant = (theme.name.hashCode() and 0x7fffffff) % 3
+        val previewFrame = FrameLayout(this)
+        previewFrame.addView(
+            keyboardPreview(theme, keyTextSize = 8f, keyHeightDp = 20 + variant * 3)
+        )
+        if (selected) {
+            previewFrame.addView(TextView(this).apply {
+                text = "✓"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                background = roundedBg(colorAccent, 14)
+                layoutParams = FrameLayout.LayoutParams(dp(28), dp(28)).apply {
+                    gravity = Gravity.TOP or Gravity.END
+                    setMargins(0, dp(6), dp(6), 0)
+                }
+            })
+        }
+        card.addView(previewFrame)
+
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        nameRow.addView(TextView(this).apply {
+            text = theme.emoji + " " + theme.name
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        nameRow.addView(TextView(this).apply {
+            text = if (isFavouriteTheme(theme.name)) "★" else "☆"
+            textSize = 17f
+            setTextColor(colorGold)
+            setPadding(dp(6), 0, dp(2), 0)
+            setOnClickListener { toggleFavouriteTheme(theme.name) }
+        })
+        card.addView(nameRow)
+
+        card.addView(TextView(this).apply {
+            text = when {
+                selected -> "✓ Selected"
+                theme.premium -> "👑 Premium"
+                else -> "Free"
+            }
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(
+                when {
+                    selected -> Color.WHITE
+                    theme.premium -> Color.parseColor("#92400E")
+                    else -> Color.parseColor("#166534")
+                }
+            )
+            background = roundedBg(
+                when {
+                    selected -> colorAccent
+                    theme.premium -> Color.parseColor("#FEF3C7")
+                    else -> Color.parseColor("#DCFCE7")
+                }, 12
+            )
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        })
+        return card
+    }
+
+    /**
+     * Mini keyboard drawn in code (original art): rich 3-stop gradient,
+     * emoji decorations scattered over it, glossy rounded key pills,
+     * QWERTY rows and a spacebar bottom row.
+     */
+    private fun keyboardPreview(
+        theme: ThemeItem,
+        keyTextSize: Float,
+        keyHeightDp: Int
+    ): View {
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                Color.parseColor(theme.bgStart),
+                Color.parseColor(theme.bgEnd),
+                Color.parseColor(theme.accent)
+            )
+        ).apply { cornerRadius = dp(16).toFloat() }
+
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = bg
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            elevation = dp(2).toFloat()
+        }
+        // Decoration strip on top (theme emoji art).
+        box.addView(TextView(this).apply {
+            text = theme.decorations
+            textSize = keyTextSize + 4f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(4))
+        })
+        val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (ch in row) {
+                rowLayout.addView(keyView(
+                    ch.toString(), theme, keyTextSize, keyHeightDp, 1f
+                ))
+            }
+            box.addView(rowLayout)
+        }
+        val bottomRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        bottomRow.addView(keyView("123", theme, keyTextSize, keyHeightDp, 1.5f))
+        bottomRow.addView(keyView(
+            theme.emoji + "  space  " + theme.emoji,
+            theme, keyTextSize + 1f, keyHeightDp, 4f
+        ))
+        bottomRow.addView(keyView("⌫", theme, keyTextSize, keyHeightDp, 1.5f))
+        box.addView(bottomRow)
+
+        // Scatter a few decorations over the corners for a rich look.
+        val frame = FrameLayout(this)
+        frame.addView(box)
+        val decoItems = theme.decorations.split(" ").filter { it.isNotEmpty() }
+        val gravities = listOf(
+            Gravity.TOP or Gravity.START,
+            Gravity.TOP or Gravity.END,
+            Gravity.BOTTOM or Gravity.START,
+            Gravity.BOTTOM or Gravity.END
+        )
+        for ((index, cornerGravity) in gravities.withIndex()) {
+            if (decoItems.isEmpty()) break
+            frame.addView(TextView(this).apply {
+                text = decoItems[index % decoItems.size]
+                textSize = keyTextSize + 5f
+                alpha = 0.85f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = cornerGravity
+                    setMargins(dp(4), dp(2), dp(4), dp(2))
+                }
+            })
+        }
+        return frame
+    }
+
+    /** Glossy key pill: light-top gradient, soft border, rounded corners. */
+    private fun keyView(
+        label: String,
+        theme: ThemeItem,
+        textSize: Float,
+        heightDp: Int,
+        weight: Float
+    ): TextView {
+        val keyColor = Color.parseColor(theme.keyColor)
+        val gloss = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(blend(keyColor, Color.WHITE, 0.55f), keyColor)
+        ).apply {
+            cornerRadius = dp(8).toFloat()
+            setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
+        }
+        return TextView(this).apply {
+            text = label
+            this.textSize = textSize
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor(theme.keyTextColor))
+            background = gloss
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            elevation = dp(1).toFloat()
+            layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+    }
+
+    private fun blend(color: Int, other: Int, ratio: Float): Int {
+        val r = (Color.red(color) * (1 - ratio) + Color.red(other) * ratio).toInt()
+        val g = (Color.green(color) * (1 - ratio) + Color.green(other) * ratio).toInt()
+        val b = (Color.blue(color) * (1 - ratio) + Color.blue(other) * ratio).toInt()
+        return Color.rgb(r, g, b)
+    }
+
+    private fun showThemeDialog(theme: ThemeItem) {
+        val view = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), 0)
+        }
+        view.addView(keyboardPreview(theme, keyTextSize = 13f, keyHeightDp = 36))
+        view.addView(TextView(this).apply {
+            text = theme.category + " • " + if (theme.premium) "👑 Premium" else "Free"
+            textSize = 14f
+            setTextColor(colorMuted)
+            setPadding(0, dp(12), 0, 0)
+        })
+        view.addView(TextView(this).apply {
+            text = "Your keyboard will look like this in the next update. " +
+                "Saving the theme now keeps it ready for you."
+            textSize = 14f
+            setTextColor(colorText)
+            setPadding(0, dp(6), 0, 0)
+        })
+        AlertDialog.Builder(this)
+            .setTitle(theme.emoji + " " + theme.name)
+            .setView(view)
+            .setPositiveButton("Apply theme") { _, _ ->
+                if (theme.premium) {
+                    showPremiumDialog()
+                } else {
+                    prefs.edit().putString("selected_theme", theme.name).apply()
+                    Toast.makeText(
+                        this,
+                        "Theme saved 💜 Keyboard arrives in the next update",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    refreshContent()
+                }
+            }
+            .setNeutralButton(
+                if (isFavouriteTheme(theme.name)) "★ Saved" else "☆ Favourite"
+            ) { _, _ -> toggleFavouriteTheme(theme.name) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun selectedThemeName(): String =
+        prefs.getString("selected_theme", null) ?: Themes.allThemes.first().name
+
+    // -------------------------------------------------------------- Fonts
+
+    private val fontCategories: List<String> = listOf(
+        "All", "Cursive", "Bold", "Gothic", "Bubble",
+        "Classic", "Decorated", "Small Caps", "Symbols", "Symbols & Kaomoji"
+    )
+
+    private fun buildFontsTab() {
+        val inputCard = cardLayout()
+        val inputEdit = EditText(this).apply {
+            hint = "Type your name or text here…"
+            filters = arrayOf(InputFilter.LengthFilter(300))
+            textSize = 18f
+            setTextColor(colorText)
+            setHintTextColor(colorMuted)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            background = roundedBg(colorCardLavender, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            if (inputText.isNotEmpty()) {
+                setText(inputText)
+                setSelection(inputText.length)
+            }
+        }
+        inputEdit.addTextChangedListener(simpleWatcher { text ->
+            inputText = text
+            scheduleFontsRefresh()
+        })
+        inputCard.addView(inputEdit)
+
+        val searchEdit = EditText(this).apply {
+            hint = "🔍 Search styles (bold, cursive, gothic…)"
+            filters = arrayOf(InputFilter.LengthFilter(60))
+            textSize = 15f
+            setTextColor(colorText)
+            setHintTextColor(colorMuted)
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = roundedBg(colorCardLavender, 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
+            if (searchText.isNotEmpty()) {
+                setText(searchText)
+                setSelection(searchText.length)
+            }
+        }
+        searchEdit.addTextChangedListener(simpleWatcher { text ->
+            searchText = text
+            scheduleFontsRefresh()
+        })
+        inputCard.addView(searchEdit)
+        contentLayout.addView(inputCard)
+
+        contentLayout.addView(chipRow(fontCategories, fontCategory) { label ->
+            fontCategory = label
+            refreshContent()
+        })
+
+        fontsGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        contentLayout.addView(fontsGrid)
+        updateFontsGrid()
+    }
+
+    private fun scheduleFontsRefresh() {
+        pendingFontsRefresh?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable { updateFontsGrid() }
+        pendingFontsRefresh = runnable
+        handler.postDelayed(runnable, 180)
+    }
+
+    private fun currentInput(): String =
+        inputText.trim().ifEmpty { "Stylish Fonts" }
+
+    private fun updateFontsGrid() {
+        val grid = fontsGrid ?: return
+        grid.removeAllViews()
+        if (fontCategory == "Symbols & Kaomoji") {
+            buildSymbolsSection(grid)
+            return
+        }
+        val query = searchText.trim().lowercase()
+        val input = currentInput()
+        val styles = TextStyles.allStyles.filter { style ->
+            (fontCategory == "All" || style.category == fontCategory) &&
+                (query.isEmpty() || style.name.lowercase().contains(query) ||
+                    style.category.lowercase().contains(query))
+        }
+        if (styles.isEmpty()) {
+            grid.addView(emptyText(
+                "No style found for \"$query\". Try: bold, cursive, gothic, bubble."
+            ))
+            return
+        }
+        grid.addView(sectionTitle("${styles.size} styles • tap Copy to use"))
+        addTwoColumnRowsTo(grid, styles.map { styleCard(it, it.transform(input)) })
+    }
+
+    private fun styleCard(style: StyleItem, styledText: String): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = roundedBg(colorCardLavender, 16)
+            elevation = dp(1).toFloat()
+        }
+        card.addView(TextView(this).apply {
+            text = styledText
+            textSize = 17f
+            setTextColor(colorText)
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+            minHeight = dp(48)
+        })
+        card.addView(TextView(this).apply {
+            text = (if (style.premium) "👑 " else "") + style.name
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorMuted)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(6), 0, dp(8))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actions.addView(miniButton("Copy", primary = true) {
+            if (style.premium) showPremiumDialog() else copyText(styledText)
+        })
+        actions.addView(miniButton("Share", primary = false) {
+            if (style.premium) showPremiumDialog() else shareText(styledText)
+        })
+        actions.addView(TextView(this).apply {
+            text = if (isFavourite(styledText)) "★" else "☆"
+            textSize = 19f
+            setTextColor(colorGold)
+            setPadding(dp(8), 0, dp(2), 0)
+            setOnClickListener {
+                if (style.premium) showPremiumDialog() else toggleFavourite(styledText)
+            }
+        })
+        card.addView(actions)
+        return card
+    }
+
+    private fun buildSymbolsSection(parent: LinearLayout) {
+        parent.addView(sectionTitle("Emoji — tap to copy"))
+        for ((groupName, emojis) in Content.emojiGroups) {
+            parent.addView(sectionTitle(groupName))
+            parent.addView(symbolGrid(emojis))
+        }
+        parent.addView(sectionTitle("Symbols — tap to copy"))
+        for ((groupName, symbols) in Content.symbolGroups) {
+            parent.addView(sectionTitle(groupName))
+            parent.addView(symbolGrid(symbols))
+        }
+        parent.addView(sectionTitle("Kaomoji — tap to copy"))
+        for (kaomoji in Content.kaomoji) {
+            parent.addView(textRowCard(kaomoji))
+        }
+    }
+
+    private fun symbolGrid(items: List<String>): GridLayout {
+        val grid = GridLayout(this).apply {
+            columnCount = 6
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        for (item in items) {
+            grid.addView(Button(this).apply {
+                text = item
+                textSize = 19f
+                isAllCaps = false
+                setTextColor(colorText)
+                background = roundedBg(colorCard, 12, strokeColor = colorCardLavender)
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = dp(52)
+                minimumHeight = dp(52)
+                setPadding(0, dp(6), 0, dp(6))
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
+                setOnClickListener { copyText(item) }
+            })
+        }
+        return grid
+    }
+
+    // --------------------------------------------------------------- Mine
+
+    private fun buildMineTab() {
+        contentLayout.addView(sectionTitle("Test your new keyboard here!"))
+        val testCard = cardLayout()
+        val testEdit = EditText(this).apply {
+            hint = "Type something to test…"
+            filters = arrayOf(InputFilter.LengthFilter(300))
+            textSize = 17f
+            setTextColor(colorText)
+            setHintTextColor(colorMuted)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            background = roundedBg(colorCardLavender, 12)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            if (testText.isNotEmpty()) {
+                setText(testText)
+                setSelection(testText.length)
+            }
+        }
+        testEdit.addTextChangedListener(simpleWatcher { text ->
+            testText = text
+            scheduleTemplatesRefresh()
+        })
+        testCard.addView(testEdit)
+        contentLayout.addView(testCard)
+
+        // Selected theme
+        val theme = Themes.byName(selectedThemeName())
+        contentLayout.addView(sectionTitle("My keyboard theme"))
+        val selectedCard = cardLayout()
+        selectedCard.addView(keyboardPreview(theme, keyTextSize = 11f, keyHeightDp = 30))
+        val themeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        themeRow.addView(TextView(this).apply {
+            text = theme.emoji + " " + theme.name
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        themeRow.addView(miniButton("Change theme", primary = true) {
+            currentTab = Tab.THEMES
+            refreshChrome()
+            refreshContent()
+            scrollView.scrollTo(0, 0)
+        })
+        selectedCard.addView(themeRow)
+        contentLayout.addView(selectedCard)
+
+        // Favourite themes
+        val favThemes = Themes.allThemes.filter { isFavouriteTheme(it.name) }
+        if (favThemes.isNotEmpty()) {
+            contentLayout.addView(sectionTitle("Favourite themes (${favThemes.size})"))
+            addTwoColumnRows(favThemes.map { themeCard(it) })
+        }
+
+        // Favourite styles
+        val favourites = loadFavourites()
+        contentLayout.addView(sectionTitle("Favourite styles (${favourites.size})"))
+        if (favourites.isEmpty()) {
+            contentLayout.addView(emptyText(
+                "No favourites yet. Tap ☆ on any style in Fonts and it will be saved here."
+            ))
+        } else {
+            for (fav in favourites) {
+                contentLayout.addView(textRowCard(fav, showShare = true, showRemove = true))
+            }
+        }
+
+        // Templates
+        contentLayout.addView(sectionTitle("Templates — tap to copy"))
+        templatesLayout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        contentLayout.addView(templatesLayout)
+        updateTemplates()
+    }
+
+    private fun scheduleTemplatesRefresh() {
+        pendingTemplatesRefresh?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable { updateTemplates() }
+        pendingTemplatesRefresh = runnable
+        handler.postDelayed(runnable, 250)
+    }
+
+    private fun updateTemplates() {
+        val parent = templatesLayout ?: return
+        parent.removeAllViews()
+        val name = testText.trim().ifEmpty { inputText.trim() }.ifEmpty { "Your Name" }
+        parent.addView(TextView(this).apply {
+            text = "Your typed text fills {name} in templates."
+            textSize = 13f
+            setTextColor(colorMuted)
+            setPadding(dp(2), 0, dp(2), dp(4))
+        })
+        for (group in Content.templateGroups) {
+            parent.addView(sectionTitle(group.title))
+            for (template in group.items) {
+                parent.addView(textRowCard(
+                    template.replace("{name}", name), showShare = true
+                ))
+            }
+        }
+    }
+
+    // ----------------------------------------------------------- Settings
+
+    private val languages: List<Pair<String, String>> = listOf(
+        "English" to "🇺🇸 English (main)",
+        "Hindi" to "🇮🇳 Hindi",
+        "German" to "🇩🇪 Deutsch (German)",
+        "French" to "🇫🇷 Français (French)"
+    )
+
+    private fun buildSettingsTab() {
+        // Promo card
+        val promo = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(16))
+            background = gradientBg(intArrayOf(colorAccent2, colorAccent), 20)
+            elevation = dp(3).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+            setOnClickListener { showPremiumDialog() }
+        }
+        promo.addView(TextView(this).apply {
+            text = "👑 Premium coming soon"
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        })
+        promo.addView(TextView(this).apply {
+            text = "All styles & themes unlocked, no ads. Free features stay free."
+            textSize = 14f
+            setTextColor(Color.parseColor("#FCE7F3"))
+            setPadding(0, dp(3), 0, 0)
+        })
+        contentLayout.addView(promo)
+
+        // Keyboard group
+        contentLayout.addView(sectionTitle("Keyboard"))
+        val keyboardCard = cardLayout(paddingDp = 6)
+        val currentLanguage = prefs.getString("language", "English") ?: "English"
+        keyboardCard.addView(settingRow(
+            "🌍", "Language",
+            languages.firstOrNull { it.first == currentLanguage }?.second ?: currentLanguage
+        ) { showLanguageDialog() })
+        keyboardCard.addView(divider())
+        keyboardCard.addView(settingRow(
+            "⌨️", "How to change keyboard",
+            "Keyboard arrives in the next update"
+        ) { showHowToChangeKeyboardDialog() })
+        keyboardCard.addView(divider())
+        keyboardCard.addView(toggleRow(
+            "🎵", "Sound Animation",
+            "Typing sounds & effects (next update)", "sound_animation", true
+        ))
+        keyboardCard.addView(divider())
+        keyboardCard.addView(toggleRow(
+            "🔢", "Number Row",
+            "Always show numbers on keyboard", "number_row", false
+        ))
+        keyboardCard.addView(divider())
+        keyboardCard.addView(toggleRow(
+            "💬", "Popups on Press",
+            "Show big letter popup while typing", "popups_on_press", true
+        ))
+        contentLayout.addView(keyboardCard)
+
+        // Help group
+        contentLayout.addView(sectionTitle("Help & About"))
+        val helpCard = cardLayout(paddingDp = 6)
+        helpCard.addView(settingRow(
+            "✨", "How to use fonts",
+            "Copy stylish text into any app"
+        ) { showHelpDialog() })
+        helpCard.addView(divider())
+        helpCard.addView(settingRow(
+            "⭐", "Rate us", "Thank you for your support"
+        ) { showRateDialog() })
+        helpCard.addView(divider())
+        helpCard.addView(settingRow(
+            "📤", "Share this app", "Share with friends"
+        ) { shareApp() })
+        helpCard.addView(divider())
+        helpCard.addView(settingRow(
+            "🔒", "Privacy Policy", "No data collected"
+        ) { showPrivacyDialog() })
+        helpCard.addView(divider())
+        helpCard.addView(settingRow(
+            "ℹ️", "App version", "1.1 (Phase 1 v2)"
+        ) { })
+        contentLayout.addView(helpCard)
+    }
+
+    private fun settingRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        onClick: () -> Unit
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { onClick() }
+        }
+        row.addView(TextView(this).apply {
+            text = icon
+            textSize = 19f
+            gravity = Gravity.CENTER
+            background = roundedBg(colorCardLavender, 12)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        })
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        texts.addView(TextView(this).apply {
+            text = title
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+        })
+        texts.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 13f
+            setTextColor(colorMuted)
+        })
+        row.addView(texts)
+        row.addView(TextView(this).apply {
+            text = "›"
+            textSize = 22f
+            setTextColor(colorMuted)
+        })
+        return row
+    }
+
+    private fun toggleRow(
+        icon: String,
+        title: String,
+        subtitle: String,
+        prefKey: String,
+        defaultValue: Boolean
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        row.addView(TextView(this).apply {
+            text = icon
+            textSize = 19f
+            gravity = Gravity.CENTER
+            background = roundedBg(colorCardLavender, 12)
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        })
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(8), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        texts.addView(TextView(this).apply {
+            text = title
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+        })
+        texts.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 13f
+            setTextColor(colorMuted)
+        })
+        row.addView(texts)
+        row.addView(Switch(this).apply {
+            isChecked = prefs.getBoolean(prefKey, defaultValue)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(prefKey, checked).apply()
+            }
+        })
+        return row
+    }
+
+    private fun divider(): View {
+        return View(this).apply {
+            setBackgroundColor(colorCardLavender)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1)
+            ).apply { setMargins(dp(66), 0, dp(12), 0) }
+        }
+    }
+
+    // ------------------------------------------------------------ Dialogs
+
+    private fun showPremiumDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("👑 Premium coming soon")
+            .setMessage(
+                "Premium will arrive in a later update with all styles and " +
+                    "themes unlocked and no ads.\n\n" +
+                    "Everything without a crown is free to use now — no coins, " +
+                    "no waiting."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showLanguageDialog() {
+        val current = prefs.getString("language", "English") ?: "English"
+        val labels = languages.map { it.second }.toTypedArray()
+        val checked = languages.indexOfFirst { it.first == current }
+        AlertDialog.Builder(this)
+            .setTitle("🌍 Language")
+            .setSingleChoiceItems(labels, checked) { dialog, which ->
+                prefs.edit().putString("language", languages[which].first).apply()
+                dialog.dismiss()
+                Toast.makeText(
+                    this, "Language saved: " + languages[which].first,
+                    Toast.LENGTH_SHORT
+                ).show()
+                refreshContent()
+            }
+            .setMessage(
+                "English is the main language. Hindi, German and French " +
+                    "templates are in the Mine tab; full keyboard layouts " +
+                    "come with the keyboard update."
+            )
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showHowToChangeKeyboardDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("⌨️ How to change keyboard")
+            .setMessage(
+                "The Stylish Fonts keyboard is coming in the next update " +
+                    "(Phase 2). Your selected theme and settings are already " +
+                    "saved and will be ready.\n\n" +
+                    "When it arrives: open Settings here, tap \"Enable " +
+                    "keyboard\", turn on Stylish Fonts & Themes, then choose " +
+                    "it as your keyboard. You will type fancy fonts directly " +
+                    "in WhatsApp, Instagram and every other app."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showHelpDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("✨ How to use fonts")
+            .setMessage(
+                "1. Go to the Fonts tab and type your name or any text.\n" +
+                    "2. Pick a style you like and tap Copy.\n" +
+                    "3. Paste it in your Instagram bio, WhatsApp name/status, " +
+                    "TikTok, Snapchat or any chat.\n\n" +
+                    "Good to know:\n" +
+                    "• Fancy text works in bios, display names, captions and " +
+                    "messages. It usually does not work in usernames.\n" +
+                    "• German and French letters (ä, ö, ü, é, è…) keep their " +
+                    "accent. The German ß has no fancy version, so it stays ß.\n" +
+                    "• Hindi (Devanagari) has no fancy Unicode letters, so " +
+                    "Hindi text stays as it is — decorate it with Hindi " +
+                    "frames and templates in the Mine tab. Hinglish works " +
+                    "with every style."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showRateDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("⭐ Rate us")
+            .setMessage(
+                "Thank you! Rating will open on the Play Store after the " +
+                    "app is published. Your feedback in testing helps us " +
+                    "make it better."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showPrivacyDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("🔒 Privacy Policy")
+            .setMessage(
+                "Stylish Fonts & Themes collects nothing.\n\n" +
+                    "• No account, no ads, no tracking\n" +
+                    "• No internet permission in this version\n" +
+                    "• Your favourites, theme and settings are saved only " +
+                    "on your phone"
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------- Pieces
+
+    private fun chipRow(
+        labels: List<String>,
+        selectedLabel: String,
+        onSelect: (String) -> Unit
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(2), dp(2), dp(2), dp(6))
+        }
+        for (label in labels) {
+            val selected = label == selectedLabel
+            row.addView(TextView(this).apply {
+                text = label
+                textSize = 14f
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (selected) Color.WHITE else colorText)
+                gravity = Gravity.CENTER
+                background = if (selected) {
+                    gradientBg(intArrayOf(colorAccent, colorAccent2), 20)
+                } else {
+                    roundedBg(colorCard, 20, strokeColor = colorCardLavender)
+                }
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, dp(8), 0) }
+                setOnClickListener { onSelect(label) }
+            })
+        }
+        return HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(row)
+        }
+    }
+
+    private fun addTwoColumnRows(cards: List<View>) {
+        addTwoColumnRowsTo(contentLayout, cards)
+    }
+
+    private fun addTwoColumnRowsTo(parent: LinearLayout, cards: List<View>) {
+        var i = 0
+        while (i < cards.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(10) }
+            }
+            val left = cards[i]
+            left.layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            ).apply { setMargins(0, 0, dp(5), 0) }
+            row.addView(left)
+            if (i + 1 < cards.size) {
+                val right = cards[i + 1]
+                right.layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { setMargins(dp(5), 0, 0, 0) }
+                row.addView(right)
+            } else {
+                row.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                    ).apply { setMargins(dp(5), 0, 0, 0) }
+                })
+            }
+            parent.addView(row)
+            i += 2
+        }
+    }
+
+    private fun cardLayout(paddingDp: Int = 14): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(paddingDp), dp(12), dp(paddingDp), dp(12))
+            background = roundedBg(colorCard, 16)
+            elevation = dp(1).toFloat()
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+    }
+
+    private fun textRowCard(
+        text: String,
+        showShare: Boolean = false,
+        showRemove: Boolean = false
+    ): View {
+        val card = cardLayout()
+        card.addView(TextView(this).apply {
+            this.text = text
+            textSize = 17f
+            setTextColor(colorText)
+            setPadding(0, 0, 0, dp(10))
+        })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        actions.addView(miniButton("Copy", primary = true) { copyText(text) })
+        if (showShare) {
+            actions.addView(miniButton("Share", primary = false) { shareText(text) })
+        }
+        if (showRemove) {
+            actions.addView(miniButton("Remove", primary = false) {
+                removeFavourite(text)
+            })
+        }
+        card.addView(actions)
+        return card
+    }
+
+    private fun sectionTitle(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            setPadding(dp(2), dp(12), dp(2), dp(8))
+        }
+    }
+
+    private fun emptyText(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 15f
+            setTextColor(colorMuted)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(24), dp(16), dp(24))
+        }
+    }
+
+    private fun miniButton(label: String, primary: Boolean, onClick: () -> Unit): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 13f
+            isAllCaps = false
+            minWidth = 0
+            minimumWidth = 0
+            minHeight = 0
+            minimumHeight = 0
+            setTextColor(if (primary) Color.WHITE else colorAccent)
+            background = if (primary) {
+                gradientBg(intArrayOf(colorAccent, colorAccent2), 12)
+            } else {
+                roundedBg(colorCard, 12, strokeColor = colorCardLavender)
+            }
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 0, dp(8), 0) }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun roundedBg(
+        color: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 1
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(radiusDp).toFloat()
+            setColor(color)
+            if (strokeColor != null) setStroke(dp(strokeWidthDp), strokeColor)
+        }
+    }
+
+    private fun gradientBg(colors: IntArray, radiusDp: Int): GradientDrawable {
+        return GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT, colors
+        ).apply { cornerRadius = dp(radiusDp).toFloat() }
+    }
+
+    private fun simpleWatcher(onChange: (String) -> Unit): TextWatcher {
+        return object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                onChange(s?.toString() ?: "")
+            }
+        }
+    }
+
+    // ------------------------------------------------------------ Actions
+
+    private fun copyText(text: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Stylish Fonts & Themes", text))
+        // Android 13+ shows its own clipboard confirmation.
+        if (Build.VERSION.SDK_INT < 33) {
+            Toast.makeText(this, "Copied!", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun shareText(text: String) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(intent, "Share stylish text"))
+    }
+
+    private fun shareApp() {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Try Stylish Fonts & Themes — fancy fonts, cute keyboard " +
+                    "themes, symbols and templates for every chat! ✨"
+            )
+        }
+        startActivity(Intent.createChooser(intent, "Share this app"))
+    }
+
+    // --------------------------------------------------------- Favourites
+
+    private fun loadStringList(key: String): MutableList<String> {
+        val list = mutableListOf<String>()
+        try {
+            val raw = prefs.getString(key, "[]") ?: "[]"
+            val array = JSONArray(raw)
+            for (i in 0 until array.length()) {
+                list.add(array.getString(i))
+            }
+        } catch (e: Exception) {
+            // Corrupted saved data: start fresh instead of crashing.
+        }
+        return list
+    }
+
+    private fun saveStringList(key: String, list: List<String>) {
+        val array = JSONArray()
+        for (item in list) array.put(item)
+        prefs.edit().putString(key, array.toString()).apply()
+    }
+
+    private fun loadFavourites(): MutableList<String> = loadStringList("favourites")
+
+    private fun isFavourite(text: String): Boolean = loadFavourites().contains(text)
+
+    private fun toggleFavourite(text: String) {
+        val list = loadFavourites()
+        if (list.contains(text)) {
+            list.remove(text)
+            Toast.makeText(this, "Removed from favourites", Toast.LENGTH_SHORT).show()
+        } else {
+            list.add(0, text)
+            Toast.makeText(this, "Saved to favourites ★", Toast.LENGTH_SHORT).show()
+        }
+        saveStringList("favourites", list)
+        updateFontsGrid()
+    }
+
+    private fun removeFavourite(text: String) {
+        val list = loadFavourites()
+        list.remove(text)
+        saveStringList("favourites", list)
+        Toast.makeText(this, "Removed", Toast.LENGTH_SHORT).show()
+        refreshContent()
+    }
+
+    private fun isFavouriteTheme(name: String): Boolean =
+        loadStringList("favourite_themes").contains(name)
+
+    private fun toggleFavouriteTheme(name: String) {
+        val list = loadStringList("favourite_themes")
+        if (list.contains(name)) {
+            list.remove(name)
+            Toast.makeText(this, "Removed from favourite themes", Toast.LENGTH_SHORT).show()
+        } else {
+            list.add(0, name)
+            Toast.makeText(this, "Saved to favourite themes ★", Toast.LENGTH_SHORT).show()
+        }
+        saveStringList("favourite_themes", list)
+        refreshContent()
+    }
+}
