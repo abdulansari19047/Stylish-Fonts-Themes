@@ -1,0 +1,118 @@
+package com.stylishfonts.themes
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.graphics.Color
+
+/**
+ * DIY Keyboard settings (v4), shared by DiyActivity (writer, on Save)
+ * and KeyboardService (reader, every time the keyboard opens).
+ *
+ * IMPORTANT (user constraint): defaults reproduce the v3 look exactly
+ * when DIY is untouched — theme gradient background, neutral brightness,
+ * theme key/text colours, 100% font size, 100% keyboard height, glossy
+ * rounded keys, no typing effect, standard click sound.
+ */
+object DiyPrefs {
+    const val FILE = "stylish_fonts_themes"
+
+    // Background: "theme" (default, v3), "none", "gradient", "photo"
+    const val BG_TYPE = "diy_bg_type"
+    const val BG_COLORS = "diy_bg_colors" // "start,end,accent" hex
+    const val BG_PHOTO = "diy_bg_photo" // file name inside filesDir
+    const val BG_BRIGHTNESS = "diy_bg_brightness" // 0..100, 50 neutral
+    const val KB_BRIGHTNESS = "diy_kb_brightness" // 0..100, 50 neutral
+    const val TEXT_COLOR = "diy_text_color" // "" = theme colour
+    const val KEY_COLOR = "diy_key_color" // "" = theme colour
+    const val FONT_SIZE = "diy_font_size" // percent 70..140, default 100
+    const val KB_HEIGHT = "diy_kb_height" // percent 75..130, default 100
+    const val KEY_SHAPE = "diy_key_shape" // Glossy/Rounded/Square/Pill/Outline/Flat
+    const val DECO_EMOJI = "diy_deco_emoji" // "" = theme emoji
+    const val EFFECT = "diy_effect" // None/Hearts/Stars/Sparkles/Bubbles/Flowers
+    const val SOUND = "diy_sound" // None/Click/Pop/Piano/Water/Bird/Camera
+    const val VOLUME = "diy_volume" // 0..100, default 50
+    const val UNICODE_STYLE = "diy_unicode_style" // "" = normal typing
+
+    const val PHOTO_FILE = "diy_background_photo.jpg"
+
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** Brightness: 50 = unchanged, 0 = much darker, 100 = much lighter. */
+    fun adjustBrightness(color: Int, value: Int): Int {
+        val clamped = value.coerceIn(0, 100)
+        if (clamped == 50) return color
+        return if (clamped > 50) {
+            blend(color, Color.WHITE, (clamped - 50) / 50f * 0.55f)
+        } else {
+            blend(color, Color.BLACK, (50 - clamped) / 50f * 0.55f)
+        }
+    }
+
+    fun blend(color: Int, other: Int, ratio: Float): Int {
+        val r = (Color.red(color) * (1 - ratio) + Color.red(other) * ratio).toInt()
+        val g = (Color.green(color) * (1 - ratio) + Color.green(other) * ratio).toInt()
+        val b = (Color.blue(color) * (1 - ratio) + Color.blue(other) * ratio).toInt()
+        return Color.rgb(r, g, b)
+    }
+
+    fun parseColorOr(hex: String?, fallback: Int): Int {
+        if (hex.isNullOrEmpty()) return fallback
+        return try {
+            Color.parseColor(hex)
+        } catch (e: Exception) {
+            fallback
+        }
+    }
+
+    val gradientBackgrounds: List<Triple<String, String, String>> = listOf(
+        Triple("#FCE7F3", "#F9A8D4", "#EC4899"),
+        Triple("#EDE9FE", "#C4B5FD", "#8B5CF6"),
+        Triple("#1E1B4B", "#7C3AED", "#EC4899"),
+        Triple("#022C22", "#10B981", "#34D399"),
+        Triple("#FFFBEB", "#FDE68A", "#F59E0B"),
+        Triple("#ECFEFF", "#67E8F9", "#06B6D4"),
+        Triple("#FFF7ED", "#FB7185", "#F97316"),
+        Triple("#0F172A", "#334155", "#94A3B8"),
+        Triple("#F0FDF4", "#86EFAC", "#22C55E"),
+        Triple("#7F1D1D", "#DC2626", "#F59E0B"),
+        Triple("#FDF2F8", "#BFDBFE", "#F472B6"),
+        Triple("#09090B", "#27272A", "#71717A"),
+        Triple("#451A03", "#D97706", "#FBBF24"),
+        Triple("#EFF6FF", "#93C5FD", "#3B82F6"),
+        Triple("#F5F3FF", "#FBCFE8", "#A78BFA"),
+        Triple("#500724", "#DB2777", "#F472B6"),
+        Triple("#ECFDF5", "#A7F3D0", "#34D399"),
+        Triple("#FEF9C3", "#FCA5A5", "#F59E0B"),
+        Triple("#111827", "#6D28D9", "#F472B6"),
+        Triple("#FFEDD5", "#FBCFE8", "#FB923C"),
+        Triple("#0B0620", "#4C1D95", "#F472B6"),
+        Triple("#FDF4FF", "#F0ABFC", "#E879F9"),
+        Triple("#FFFBEB", "#7DD3FC", "#FBBF24"),
+        Triple("#431407", "#EA580C", "#FB923C")
+    )
+
+    val paletteColors: List<String> = listOf(
+        "", "#FFFFFF", "#111827", "#7C4DFF", "#EC4899", "#EF4444",
+        "#F97316", "#F59E0B", "#22C55E", "#14B8A6", "#06B6D4",
+        "#3B82F6", "#8B5CF6", "#F472B6", "#FDE68A", "#A7F3D0",
+        "#BFDBFE", "#FBCFE8", "#78350F", "#4B5563"
+    )
+
+    val keyShapes: List<String> =
+        listOf("Glossy", "Rounded", "Square", "Pill", "Outline", "Flat")
+
+    val effects: List<Pair<String, String>> = listOf(
+        "None" to "🚫", "Hearts" to "💗", "Stars" to "⭐",
+        "Sparkles" to "✨", "Bubbles" to "🫧", "Flowers" to "🌸"
+    )
+
+    val sounds: List<Pair<String, String>> = listOf(
+        "None" to "🚫", "Click" to "⌨️", "Pop" to "🫧", "Piano" to "🎹",
+        "Water" to "💧", "Bird" to "🐦", "Camera" to "📷"
+    )
+
+    val decoEmojis: List<String> = listOf(
+        "", "💜", "💗", "⭐", "✨", "🌸", "🦋", "🐱", "🔥", "🌈", "👑", "🎮"
+    )
+}

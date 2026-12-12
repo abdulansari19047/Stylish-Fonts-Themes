@@ -1,6 +1,6 @@
 # Bundled keyboard fonts — sources & licenses
 
-All 24 fonts in `app/src/main/res/font/` come from **Google Fonts**
+All 40 fonts in `app/src/main/res/font/` come from **Google Fonts**
 (https://fonts.google.com, github.com/google/fonts) and are open-license.
 No proprietary fonts from any other app are used. Each file was verified
 as a real static TrueType font with full A–Z, a–z, 0–9 and space coverage.
@@ -35,5 +35,24 @@ License key: **OFL** = SIL Open Font License 1.1,
 | mountains.ttf | Mountains of Christmas Bold | Apache | 121,084 |
 | irishgrover.ttf | Irish Grover | Apache | 51,076 |
 
-Total: 24 fonts, about 3.1 MB. License of each family was checked against
-its `METADATA.pb` in the google/fonts repository on 2026-12-12.
+| bungee.ttf | Bungee | OFL | 118,996 |
+| monoton.ttf | Monoton | OFL | 51,604 |
+| alfaslabone.ttf | Alfa Slab One | OFL | 97,376 |
+| sacramento.ttf | Sacramento | OFL | 79,696 |
+| architectsdaughter.ttf | Architects Daughter | OFL | 43,352 |
+| gochihand.ttf | Gochi Hand | OFL | 37,352 |
+| russoone.ttf | Russo One | OFL | 39,124 |
+| fasterone.ttf | Faster One | OFL | 94,044 |
+| courgette.ttf | Courgette | OFL | 122,072 |
+| rubikmonoone.ttf | Rubik Mono One | OFL | 141,088 |
+| titanone.ttf | Titan One | OFL | 55,712 |
+| lilitaone.ttf | Lilita One | OFL | 28,092 |
+| boogaloo.ttf | Boogaloo | OFL | 33,960 |
+| pirataone.ttf | Pirata One | OFL | 56,316 |
+| ewert.ttf | Ewert | OFL | 70,752 |
+| ribeye.ttf | Ribeye | OFL | 78,492 |
+
+Total: 40 fonts, about 4.6 MB. License of each family was checked against
+its `METADATA.pb` in the google/fonts repository on 2026-12-12 (the 16
+v4 additions live under `ofl/` in that repo = SIL Open Font License 1.1;
+each TTF verified with fontTools for A-Z, a-z, 0-9, space coverage).

@@ -39,7 +39,7 @@ import android.widget.Toast
 import org.json.JSONArray
 
 /**
- * Stylish Fonts & Themes — Phase 1 v3.
+ * Stylish Fonts & Themes — Phase 1 v4.
  *
  * Design (from the user's reference videos, original implementation):
  * light lavender background, purple primary, pink-purple gradients,
@@ -89,6 +89,10 @@ class MainActivity : Activity() {
     private lateinit var contentLayout: LinearLayout
     private lateinit var scrollView: ScrollView
     private var fontsGrid: LinearLayout? = null
+    private var themesGrid: LinearLayout? = null
+    private var themeSearchText: String = ""
+    private var themesShown: Int = 24
+    private var pendingThemesRefresh: Runnable? = null
     private var templatesLayout: LinearLayout? = null
 
     private var currentTab: Tab = Tab.THEMES
@@ -337,6 +341,7 @@ class MainActivity : Activity() {
 
     private fun refreshContent() {
         fontsGrid = null
+        themesGrid = null
         templatesLayout = null
         contentLayout.removeAllViews()
         when (currentTab) {
@@ -372,6 +377,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 themeCategory = heroCategory
                 heroIndex++
+                themesShown = 24
                 refreshContent()
             }
         }
@@ -404,22 +410,117 @@ class MainActivity : Activity() {
             Themes.categories.first { it.first == themeCategory }.second
         ) { label ->
             themeCategory = Themes.categories.first { it.second == label }.first
+            themesShown = 24
             refreshContent()
         })
 
-        val themes = Themes.allThemes.filter {
-            themeCategory == "All" || it.category == themeCategory
+        // DIY Keyboard entry (v4): backgrounds, colours, sizes, effects.
+        contentLayout.addView(Button(this).apply {
+            text = "🎨 DIY Keyboard — make your own keyboard"
+            textSize = 16f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = gradientBg(intArrayOf(colorAccent, colorAccent2), 16)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+            setOnClickListener { openDiy() }
+        })
+
+        val themeSearch = EditText(this).apply {
+            hint = "🔍 Search ${Themes.allThemes.size} themes (pink, neon, cute…)"
+            filters = arrayOf(InputFilter.LengthFilter(60))
+            textSize = 15f
+            setTextColor(colorText)
+            setHintTextColor(colorMuted)
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = roundedBg(colorCardLavender, 12)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+            if (themeSearchText.isNotEmpty()) {
+                setText(themeSearchText)
+                setSelection(themeSearchText.length)
+            }
         }
-        contentLayout.addView(sectionTitle(
-            "${themes.size} themes" +
-                if (themeCategory == "All") "" else " • $themeCategory"
-        ))
-        addTwoColumnRows(themes.map { themeCard(it) })
+        themeSearch.addTextChangedListener(simpleWatcher { text ->
+            themeSearchText = text
+            themesShown = 24
+            pendingThemesRefresh?.let { handler.removeCallbacks(it) }
+            val runnable = Runnable { updateThemesGrid() }
+            pendingThemesRefresh = runnable
+            handler.postDelayed(runnable, 200)
+        })
+        contentLayout.addView(themeSearch)
+
+        themesGrid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        contentLayout.addView(themesGrid)
+        updateThemesGrid()
 
         contentLayout.addView(emptyText(
             "Tap a theme, then Apply — it sets on your keyboard in " +
                 "every app. First time? Enable our keyboard in Settings."
         ))
+    }
+
+
+    /** Batched theme grid (v4, 330 themes): renders 24 at a time so the
+     *  tab stays smooth; Load more appends the next batch. */
+    private fun updateThemesGrid() {
+        val grid = themesGrid ?: return
+        grid.removeAllViews()
+        val query = themeSearchText.trim().lowercase()
+        val themes = Themes.allThemes.filter { theme ->
+            (themeCategory == "All" || theme.category == themeCategory) &&
+                (query.isEmpty() || theme.name.lowercase().contains(query) ||
+                    theme.category.lowercase().contains(query))
+        }
+        grid.addView(sectionTitle(
+            "${themes.size} themes" +
+                if (themeCategory == "All") "" else " • $themeCategory"
+        ))
+        if (themes.isEmpty()) {
+            grid.addView(emptyText(
+                "No theme found for \"$query\". Try: pink, neon, cute, space."
+            ))
+            return
+        }
+        addTwoColumnRowsTo(grid, themes.take(themesShown).map { themeCard(it) })
+        if (themesShown < themes.size) {
+            grid.addView(Button(this).apply {
+                text = "Load more themes (${themes.size - themesShown} more)"
+                textSize = 15f
+                isAllCaps = false
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = gradientBg(intArrayOf(colorAccent, colorAccent2), 14)
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4); bottomMargin = dp(8) }
+                setOnClickListener {
+                    themesShown += 24
+                    updateThemesGrid()
+                }
+            })
+        }
+    }
+
+    private fun openDiy() {
+        try {
+            startActivity(Intent(this, DiyActivity::class.java))
+        } catch (e: Exception) {
+            Toast.makeText(this, "DIY Keyboard could not open.", Toast.LENGTH_LONG)
+                .show()
+        }
     }
 
     private fun themeCard(theme: ThemeItem): View {
@@ -483,27 +584,18 @@ class MainActivity : Activity() {
         card.addView(nameRow)
 
         card.addView(TextView(this).apply {
-            text = when {
-                selected -> "✓ Selected"
-                theme.premium -> "👑 Premium"
-                else -> "Free"
-            }
+            // Premium gating disabled for the test period (user,
+            // 2026-12-12): every theme is free to apply. The premium
+            // flag stays in data for later re-enable.
+            text = if (selected) "✓ Selected" else "Free"
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setTextColor(
-                when {
-                    selected -> Color.WHITE
-                    theme.premium -> Color.parseColor("#92400E")
-                    else -> Color.parseColor("#166534")
-                }
+                if (selected) Color.WHITE else Color.parseColor("#166534")
             )
             background = roundedBg(
-                when {
-                    selected -> colorAccent
-                    theme.premium -> Color.parseColor("#FEF3C7")
-                    else -> Color.parseColor("#DCFCE7")
-                }, 12
+                if (selected) colorAccent else Color.parseColor("#DCFCE7"), 12
             )
             setPadding(dp(10), dp(3), dp(10), dp(3))
             layoutParams = LinearLayout.LayoutParams(
@@ -525,7 +617,12 @@ class MainActivity : Activity() {
         keyHeightDp: Int
     ): View {
         val bg = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
+            when (theme.gradientDir % 4) {
+                1 -> GradientDrawable.Orientation.LEFT_RIGHT
+                2 -> GradientDrawable.Orientation.BOTTOM_TOP
+                3 -> GradientDrawable.Orientation.BL_TR
+                else -> GradientDrawable.Orientation.TL_BR
+            },
             intArrayOf(
                 Color.parseColor(theme.bgStart),
                 Color.parseColor(theme.bgEnd),
@@ -612,12 +709,37 @@ class MainActivity : Activity() {
         keyTypeface: Typeface
     ): TextView {
         val keyColor = Color.parseColor(theme.keyColor)
-        val gloss = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(blend(keyColor, Color.WHITE, 0.55f), keyColor)
-        ).apply {
-            cornerRadius = dp(8).toFloat()
-            setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
+        val gloss: GradientDrawable = when (theme.keyStyle) {
+            "Outline" -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), keyColor)
+            }
+            "Flat", "Dark" -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(keyColor)
+                setStroke(dp(1), blend(keyColor, Color.BLACK, 0.12f))
+            }
+            "Translucent" -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(8).toFloat()
+                setColor(
+                    Color.argb(
+                        150, Color.red(keyColor), Color.green(keyColor),
+                        Color.blue(keyColor)
+                    )
+                )
+                setStroke(dp(1), blend(keyColor, Color.WHITE, 0.4f))
+            }
+            else -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(blend(keyColor, Color.WHITE, 0.55f), keyColor)
+            ).apply {
+                cornerRadius = dp(8).toFloat()
+                setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
+            }
         }
         return TextView(this).apply {
             text = label
@@ -649,9 +771,7 @@ class MainActivity : Activity() {
         }
         view.addView(keyboardPreview(theme, keyTextSize = 13f, keyHeightDp = 36))
         view.addView(TextView(this).apply {
-            text = theme.category + " • " +
-                (if (theme.premium) "👑 Premium" else "Free") +
-                " • Font: " + theme.font
+            text = theme.category + " • Free • Font: " + theme.font
             textSize = 14f
             setTextColor(colorMuted)
             setPadding(0, dp(12), 0, 0)
@@ -667,9 +787,7 @@ class MainActivity : Activity() {
             .setTitle(theme.emoji + " " + theme.name)
             .setView(view)
             .setPositiveButton("Apply theme") { _, _ ->
-                if (theme.premium) {
-                    showPremiumDialog()
-                } else {
+                run {
                     prefs.edit()
                         .putString("selected_theme", theme.name)
                         .putString("selected_keyboard_font", theme.font)
@@ -707,7 +825,7 @@ class MainActivity : Activity() {
         // Keyboard fonts (real letter fonts, like the reference app):
         // every card is written in its own font. Picking one saves it
         // for the real keyboard (KeyboardService).
-        contentLayout.addView(sectionTitle("Keyboard fonts"))
+        contentLayout.addView(sectionTitle("Keyboard fonts (${KeyboardFonts.all.size})"))
         contentLayout.addView(TextView(this).apply {
             text = "Tap a font to select it for your keyboard."
             textSize = 13f
@@ -898,7 +1016,7 @@ class MainActivity : Activity() {
             minHeight = dp(48)
         })
         card.addView(TextView(this).apply {
-            text = (if (style.premium) "👑 " else "") + style.name
+            text = style.name
             textSize = 12f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorMuted)
@@ -911,19 +1029,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         actions.addView(miniButton("Copy", primary = true) {
-            if (style.premium) showPremiumDialog() else copyText(styledText)
+            copyText(styledText)
         })
         actions.addView(miniButton("Share", primary = false) {
-            if (style.premium) showPremiumDialog() else shareText(styledText)
+            shareText(styledText)
         })
         actions.addView(TextView(this).apply {
             text = if (isFavourite(styledText)) "★" else "☆"
             textSize = 19f
             setTextColor(colorGold)
             setPadding(dp(8), 0, dp(2), 0)
-            setOnClickListener {
-                if (style.premium) showPremiumDialog() else toggleFavourite(styledText)
-            }
+            setOnClickListener { toggleFavourite(styledText) }
         })
         card.addView(actions)
         return card
@@ -1066,6 +1182,20 @@ class MainActivity : Activity() {
             scrollView.scrollTo(0, 0)
         })
         selectedCard.addView(themeRow)
+        selectedCard.addView(Button(this).apply {
+            text = "🎨 DIY Keyboard — background, colours, sizes"
+            textSize = 15f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = gradientBg(intArrayOf(colorAccent, colorAccent2), 14)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+            setOnClickListener { openDiy() }
+        })
         contentLayout.addView(selectedCard)
 
         // Favourite themes
@@ -1134,32 +1264,6 @@ class MainActivity : Activity() {
     )
 
     private fun buildSettingsTab() {
-        // Promo card
-        val promo = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(16))
-            background = gradientBg(intArrayOf(colorAccent2, colorAccent), 20)
-            elevation = dp(3).toFloat()
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(14) }
-            setOnClickListener { showPremiumDialog() }
-        }
-        promo.addView(TextView(this).apply {
-            text = "👑 Premium coming soon"
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        })
-        promo.addView(TextView(this).apply {
-            text = "All styles & themes unlocked, no ads. Free features stay free."
-            textSize = 14f
-            setTextColor(Color.parseColor("#FCE7F3"))
-            setPadding(0, dp(3), 0, 0)
-        })
-        contentLayout.addView(promo)
-
         // Keyboard group
         contentLayout.addView(sectionTitle("Keyboard"))
         val keyboardCard = cardLayout(paddingDp = 6)
@@ -1173,6 +1277,11 @@ class MainActivity : Activity() {
             "⌨️", "Enable / choose keyboard",
             keyboardStatusText()
         ) { showHowToChangeKeyboardDialog() })
+        keyboardCard.addView(divider())
+        keyboardCard.addView(settingRow(
+            "🎨", "DIY Keyboard",
+            "Background photo, colours, font & keyboard size, effects, sounds"
+        ) { openDiy() })
         keyboardCard.addView(divider())
         keyboardCard.addView(toggleRow(
             "🎵", "Sound Animation",
@@ -1211,7 +1320,7 @@ class MainActivity : Activity() {
         ) { showPrivacyDialog() })
         helpCard.addView(divider())
         helpCard.addView(settingRow(
-            "ℹ️", "App version", "1.2 (Phase 1 v3)"
+            "ℹ️", "App version", "1.3 (Phase 1 v4)"
         ) { })
         contentLayout.addView(helpCard)
     }
@@ -1324,10 +1433,9 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("👑 Premium coming soon")
             .setMessage(
-                "Premium will arrive in a later update with all styles and " +
-                    "themes unlocked and no ads.\n\n" +
-                    "Everything without a crown is free to use now — no coins, " +
-                    "no waiting."
+                "Premium will arrive in a later update.\n\n" +
+                    "Right now EVERYTHING is free — all themes, all fonts, " +
+                    "all styles and DIY. No coins, no locks, no waiting."
             )
             .setPositiveButton("OK", null)
             .show()

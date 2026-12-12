@@ -1,0 +1,891 @@
+package com.stylishfonts.themes
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.GradientDrawable
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
+
+/**
+ * DIY Keyboard screen (v4) — original implementation of the reference
+ * app's DIY flow: Backgrounds / Keyboards / Icons / Fonts / Effects /
+ * Sounds tabs, live mini-keyboard preview, Save applies everything to
+ * the real keyboard (KeyboardService reads the same prefs).
+ *
+ * Nothing is written until Save (photo is copied to a pending file and
+ * only becomes the background on Save), and every default matches the
+ * v3 look, so opening DIY and leaving changes nothing.
+ */
+class DiyActivity : Activity() {
+
+    private lateinit var prefs: SharedPreferences
+    private lateinit var previewBox: FrameLayout
+    private lateinit var tabContent: LinearLayout
+    private lateinit var tabRow: LinearLayout
+    private var currentTab: String = "Backgrounds"
+
+    // Working copy of DIY settings; persisted only on Save.
+    private var bgType: String = "theme"
+    private var bgColors: String = ""
+    private var bgBrightness: Int = 50
+    private var kbBrightness: Int = 50
+    private var textColor: String = ""
+    private var keyColor: String = ""
+    private var fontSize: Int = 100
+    private var kbHeight: Int = 100
+    private var keyShape: String = "Glossy"
+    private var decoEmoji: String = ""
+    private var effect: String = "None"
+    private var sound: String = "Click"
+    private var volume: Int = 50
+    private var fontName: String = "Baloo 2"
+    private var photoPending: Boolean = false
+
+    private val colorBg: Int = Color.parseColor("#F5F1FF")
+    private val colorCard: Int = Color.WHITE
+    private val colorLavender: Int = Color.parseColor("#EDE7FF")
+    private val colorText: Int = Color.parseColor("#241536")
+    private val colorMuted: Int = Color.parseColor("#7A6FA0")
+    private val colorAccent: Int = Color.parseColor("#7C4DFF")
+    private val colorAccent2: Int = Color.parseColor("#EC4899")
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private val typefaceCache = HashMap<Int, Typeface>()
+    private fun typefaceFor(name: String): Typeface {
+        val font = KeyboardFonts.byName(name)
+        typefaceCache[font.resId]?.let { return it }
+        val loaded = try {
+            resources.getFont(font.resId) ?: Typeface.DEFAULT_BOLD
+        } catch (e: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+        typefaceCache[font.resId] = loaded
+        return loaded
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        prefs = DiyPrefs.prefs(this)
+        loadState()
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colorBg)
+        }
+        // Top bar: back, title, Save.
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.WHITE)
+            setPadding(dp(8), dp(10), dp(14), dp(10))
+            elevation = dp(2).toFloat()
+        }
+        bar.addView(TextView(this).apply {
+            text = "‹"
+            textSize = 30f
+            setTextColor(colorText)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(10), 0)
+            setOnClickListener { finish() }
+        })
+        bar.addView(TextView(this).apply {
+            text = "DIY Keyboard"
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        bar.addView(TextView(this).apply {
+            text = "Save"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = gradientBg(intArrayOf(colorAccent, colorAccent2), 16)
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            setOnClickListener { save() }
+        })
+        root.addView(bar)
+
+        // Live preview.
+        previewBox = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(14), dp(12), dp(14), dp(4)) }
+        }
+        root.addView(previewBox)
+
+        // Tab chips.
+        tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(8), dp(14), dp(4))
+        }
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tabRow)
+        })
+
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+            )
+            isFillViewport = true
+        }
+        tabContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(28))
+        }
+        scroll.addView(tabContent)
+        root.addView(scroll)
+
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(
+                    WindowInsets.Type.statusBars() or
+                        WindowInsets.Type.navigationBars()
+                )
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
+        setContentView(root)
+        refreshPreview()
+        refreshTabs()
+        refreshTabContent()
+    }
+
+    private fun loadState() {
+        bgType = prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
+        bgColors = prefs.getString(DiyPrefs.BG_COLORS, "") ?: ""
+        bgBrightness = prefs.getInt(DiyPrefs.BG_BRIGHTNESS, 50)
+        kbBrightness = prefs.getInt(DiyPrefs.KB_BRIGHTNESS, 50)
+        textColor = prefs.getString(DiyPrefs.TEXT_COLOR, "") ?: ""
+        keyColor = prefs.getString(DiyPrefs.KEY_COLOR, "") ?: ""
+        fontSize = prefs.getInt(DiyPrefs.FONT_SIZE, 100)
+        kbHeight = prefs.getInt(DiyPrefs.KB_HEIGHT, 100)
+        keyShape = prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+        decoEmoji = prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: ""
+        effect = prefs.getString(DiyPrefs.EFFECT, "None") ?: "None"
+        sound = prefs.getString(DiyPrefs.SOUND, "Click") ?: "Click"
+        volume = prefs.getInt(DiyPrefs.VOLUME, 50)
+        fontName = prefs.getString("selected_keyboard_font", null)
+            ?: Themes.byName(prefs.getString("selected_theme", null)).font
+    }
+
+    private fun save() {
+        try {
+            if (photoPending) {
+                val pending = File(filesDir, PENDING_PHOTO)
+                if (pending.exists()) {
+                    pending.copyTo(File(filesDir, DiyPrefs.PHOTO_FILE), overwrite = true)
+                    pending.delete()
+                }
+            }
+            prefs.edit()
+                .putString(DiyPrefs.BG_TYPE, bgType)
+                .putString(DiyPrefs.BG_COLORS, bgColors)
+                .putString(DiyPrefs.BG_PHOTO, DiyPrefs.PHOTO_FILE)
+                .putInt(DiyPrefs.BG_BRIGHTNESS, bgBrightness)
+                .putInt(DiyPrefs.KB_BRIGHTNESS, kbBrightness)
+                .putString(DiyPrefs.TEXT_COLOR, textColor)
+                .putString(DiyPrefs.KEY_COLOR, keyColor)
+                .putInt(DiyPrefs.FONT_SIZE, fontSize)
+                .putInt(DiyPrefs.KB_HEIGHT, kbHeight)
+                .putString(DiyPrefs.KEY_SHAPE, keyShape)
+                .putString(DiyPrefs.DECO_EMOJI, decoEmoji)
+                .putString(DiyPrefs.EFFECT, effect)
+                .putString(DiyPrefs.SOUND, sound)
+                .putInt(DiyPrefs.VOLUME, volume)
+                .putString("selected_keyboard_font", fontName)
+                .apply()
+            Toast.makeText(
+                this,
+                "DIY keyboard saved 💜 Open any app and type!",
+                Toast.LENGTH_LONG
+            ).show()
+            finish()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Could not save. Please try again.", Toast.LENGTH_LONG)
+                .show()
+        }
+    }
+
+    // ------------------------------------------------------------ Preview
+
+    private fun theme(): ThemeItem =
+        Themes.byName(prefs.getString("selected_theme", null))
+
+    private fun refreshPreview() {
+        previewBox.removeAllViews()
+        val theme = theme()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(8))
+            elevation = dp(3).toFloat()
+        }
+        // Background.
+        when (bgType) {
+            "photo" -> {
+                val file = if (photoPending) {
+                    File(filesDir, PENDING_PHOTO)
+                } else {
+                    File(filesDir, DiyPrefs.PHOTO_FILE)
+                }
+                val bitmap = try {
+                    if (file.exists()) BitmapFactory.decodeFile(file.absolutePath)
+                    else null
+                } catch (e: Exception) {
+                    null
+                }
+                if (bitmap != null) {
+                    box.background = BitmapDrawable(resources, bitmap)
+                } else {
+                    box.background = themeGradient(theme)
+                }
+            }
+            "gradient" -> {
+                val parts = bgColors.split(",")
+                if (parts.size == 3) {
+                    box.background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(
+                            DiyPrefs.adjustBrightness(
+                                DiyPrefs.parseColorOr(parts[0], Color.WHITE),
+                                bgBrightness
+                            ),
+                            DiyPrefs.adjustBrightness(
+                                DiyPrefs.parseColorOr(parts[1], Color.WHITE),
+                                bgBrightness
+                            ),
+                            DiyPrefs.adjustBrightness(
+                                DiyPrefs.parseColorOr(parts[2], Color.WHITE),
+                                bgBrightness
+                            )
+                        )
+                    ).apply { cornerRadius = dp(16).toFloat() }
+                } else {
+                    box.background = themeGradient(theme)
+                }
+            }
+            "none" -> {
+                box.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(16).toFloat()
+                    setColor(
+                        DiyPrefs.adjustBrightness(Color.WHITE, bgBrightness)
+                    )
+                }
+            }
+            else -> box.background = themeGradient(theme)
+        }
+        box.addView(TextView(this).apply {
+            text = theme.decorations
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(3))
+        })
+        val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
+        for (row in rows) {
+            val rowLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (ch in row) {
+                rowLayout.addView(previewKey(ch.toString(), theme, 1f))
+            }
+            box.addView(rowLayout)
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        bottom.addView(previewKey("123", theme, 1.5f))
+        val deco = decoEmoji.ifEmpty { theme.emoji }
+        bottom.addView(previewKey(deco + "  space  " + deco, theme, 4f))
+        bottom.addView(previewKey("⌫", theme, 1.5f))
+        box.addView(bottom)
+        previewBox.addView(box)
+    }
+
+    private fun themeGradient(theme: ThemeItem): GradientDrawable =
+        GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(
+                DiyPrefs.adjustBrightness(
+                    Color.parseColor(theme.bgStart), bgBrightness
+                ),
+                DiyPrefs.adjustBrightness(
+                    Color.parseColor(theme.bgEnd), bgBrightness
+                ),
+                DiyPrefs.adjustBrightness(
+                    Color.parseColor(theme.accent), bgBrightness
+                )
+            )
+        ).apply { cornerRadius = dp(16).toFloat() }
+
+    private fun previewKey(label: String, theme: ThemeItem, weight: Float): TextView {
+        val baseKey = DiyPrefs.adjustBrightness(
+            DiyPrefs.parseColorOr(keyColor, Color.parseColor(theme.keyColor)),
+            kbBrightness
+        )
+        val radius = when (keyShape) {
+            "Square" -> dp(2).toFloat()
+            "Pill" -> dp(24).toFloat()
+            "Rounded" -> dp(10).toFloat()
+            else -> dp(8).toFloat()
+        }
+        val bg = when (keyShape) {
+            "Outline" -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), baseKey)
+            }
+            "Flat" -> GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(baseKey)
+            }
+            else -> GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(DiyPrefs.blend(baseKey, Color.WHITE, 0.55f), baseKey)
+            ).apply {
+                cornerRadius = radius
+                setStroke(dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f))
+            }
+        }
+        val height = (30 * kbHeight / 100).coerceIn(20, 44)
+        return TextView(this).apply {
+            text = label
+            textSize = (if (label.length > 3) 11f else 14f) * fontSize / 100f
+            gravity = Gravity.CENTER
+            typeface = typefaceFor(fontName)
+            setTextColor(
+                DiyPrefs.parseColorOr(
+                    textColor, Color.parseColor(theme.keyTextColor)
+                )
+            )
+            background = bg
+            maxLines = 1
+            layoutParams = LinearLayout.LayoutParams(0, dp(height), weight).apply {
+                setMargins(dp(2), dp(2), dp(2), dp(2))
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- Tabs
+
+    private val tabs = listOf(
+        "Backgrounds" to "🖼️", "Keyboards" to "⌨️", "Icons" to "😊",
+        "Fonts" to "Aa", "Effects" to "✨", "Sounds" to "🎵"
+    )
+
+    private fun refreshTabs() {
+        tabRow.removeAllViews()
+        for ((name, icon) in tabs) {
+            val selected = name == currentTab
+            tabRow.addView(TextView(this).apply {
+                text = icon + " " + name
+                textSize = 14f
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (selected) Color.WHITE else colorText)
+                gravity = Gravity.CENTER
+                background = if (selected) {
+                    gradientBg(intArrayOf(colorAccent, colorAccent2), 20)
+                } else {
+                    roundedBg(colorCard, 20, strokeColor = colorLavender)
+                }
+                setPadding(dp(16), dp(8), dp(16), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, dp(8), 0) }
+                setOnClickListener {
+                    currentTab = name
+                    refreshTabs()
+                    refreshTabContent()
+                }
+            })
+        }
+    }
+
+    private fun refreshTabContent() {
+        tabContent.removeAllViews()
+        when (currentTab) {
+            "Backgrounds" -> buildBackgrounds()
+            "Keyboards" -> buildKeyboards()
+            "Icons" -> buildIcons()
+            "Fonts" -> buildFonts()
+            "Effects" -> buildEffects()
+            "Sounds" -> buildSounds()
+        }
+    }
+
+    private fun buildBackgrounds() {
+        tabContent.addView(sectionTitle("Choose a background for your keyboard!"))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        row.addView(optionCard("⬆️\nChoose My Photo", bgType == "photo", 1f) {
+            pickPhoto()
+        })
+        row.addView(optionCard("🚫\nNone", bgType == "none", 1f) {
+            bgType = "none"; refreshPreview(); refreshTabContent()
+        })
+        row.addView(optionCard("🎨\nTheme", bgType == "theme", 1f) {
+            bgType = "theme"; refreshPreview(); refreshTabContent()
+        })
+        tabContent.addView(row)
+        tabContent.addView(sectionTitle("Colour backgrounds"))
+        var i = 0
+        val gradients = DiyPrefs.gradientBackgrounds
+        while (i < gradients.size) {
+            val gridRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 3) {
+                if (i + j >= gradients.size) {
+                    gridRow.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f)
+                    })
+                } else {
+                    val triple = gradients[i + j]
+                    val value = triple.first + "," + triple.second + "," + triple.third
+                    val selected = bgType == "gradient" && bgColors == value
+                    gridRow.addView(TextView(this).apply {
+                        text = if (selected) "✓" else ""
+                        textSize = 20f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(
+                                Color.parseColor(triple.first),
+                                Color.parseColor(triple.second),
+                                Color.parseColor(triple.third)
+                            )
+                        ).apply {
+                            cornerRadius = dp(14).toFloat()
+                            if (selected) setStroke(dp(3), colorAccent)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f)
+                            .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+                        setOnClickListener {
+                            bgType = "gradient"
+                            bgColors = value
+                            refreshPreview()
+                            refreshTabContent()
+                        }
+                    })
+                }
+            }
+            tabContent.addView(gridRow)
+            i += 3
+        }
+    }
+
+    private fun buildKeyboards() {
+        tabContent.addView(sectionTitle("Custom colours & sizes for your keyboard!"))
+        tabContent.addView(sliderRow("Background brightness", bgBrightness, 0, 100) {
+            bgBrightness = it; refreshPreview()
+        })
+        tabContent.addView(sliderRow("Keyboard brightness", kbBrightness, 0, 100) {
+            kbBrightness = it; refreshPreview()
+        })
+        tabContent.addView(sliderRow("Font size", fontSize, 70, 140) {
+            fontSize = it; refreshPreview()
+        })
+        tabContent.addView(sliderRow("Keyboard size (height)", kbHeight, 75, 130) {
+            kbHeight = it; refreshPreview()
+        })
+        tabContent.addView(sectionTitle("Text Color"))
+        tabContent.addView(colorPalette(textColor) {
+            textColor = it; refreshPreview(); refreshTabContent()
+        })
+        tabContent.addView(sectionTitle("Keyboard Color"))
+        tabContent.addView(colorPalette(keyColor) {
+            keyColor = it; refreshPreview(); refreshTabContent()
+        })
+    }
+
+    private fun buildIcons() {
+        tabContent.addView(sectionTitle("Choose a key style for your keyboard!"))
+        var i = 0
+        while (i < DiyPrefs.keyShapes.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 3) {
+                if (i + j < DiyPrefs.keyShapes.size) {
+                    val shape = DiyPrefs.keyShapes[i + j]
+                    row.addView(optionCard("a\n" + shape, keyShape == shape, 1f) {
+                        keyShape = shape; refreshPreview(); refreshTabContent()
+                    })
+                }
+            }
+            tabContent.addView(row)
+            i += 3
+        }
+        tabContent.addView(sectionTitle("Spacebar decoration"))
+        val decoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        for (emoji in DiyPrefs.decoEmojis.take(6)) {
+            decoRow.addView(optionCard(
+                if (emoji.isEmpty()) "Theme" else emoji,
+                decoEmoji == emoji, 1f
+            ) {
+                decoEmoji = emoji; refreshPreview(); refreshTabContent()
+            })
+        }
+        tabContent.addView(decoRow)
+        val decoRow2 = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        for (emoji in DiyPrefs.decoEmojis.drop(6)) {
+            decoRow2.addView(optionCard(emoji, decoEmoji == emoji, 1f) {
+                decoEmoji = emoji; refreshPreview(); refreshTabContent()
+            })
+        }
+        tabContent.addView(decoRow2)
+    }
+
+    private fun buildFonts() {
+        tabContent.addView(sectionTitle(
+            "Choose a font for your keyboard! (${KeyboardFonts.all.size} fonts)"
+        ))
+        var i = 0
+        while (i < KeyboardFonts.all.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 2) {
+                if (i + j < KeyboardFonts.all.size) {
+                    val font = KeyboardFonts.all[i + j]
+                    val selected = fontName == font.name
+                    row.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), dp(10), dp(12), dp(10))
+                        background = if (selected) {
+                            roundedBg(
+                                colorLavender, 16,
+                                strokeColor = colorAccent, strokeWidthDp = 2
+                            )
+                        } else {
+                            roundedBg(colorLavender, 16)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(0,
+                            ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                            .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+                        addView(TextView(this@DiyActivity).apply {
+                            text = font.name + if (selected) "  ✓" else ""
+                            textSize = 18f
+                            typeface = typefaceFor(font.name)
+                            setTextColor(colorText)
+                            maxLines = 1
+                        })
+                        addView(TextView(this@DiyActivity).apply {
+                            text = "AaBbCc 123"
+                            textSize = 14f
+                            typeface = typefaceFor(font.name)
+                            setTextColor(colorMuted)
+                            maxLines = 1
+                        })
+                        setOnClickListener {
+                            fontName = font.name
+                            refreshPreview()
+                            refreshTabContent()
+                        }
+                    })
+                }
+            }
+            tabContent.addView(row)
+            i += 2
+        }
+    }
+
+    private fun buildEffects() {
+        tabContent.addView(sectionTitle("Choose an effect for your keyboard!"))
+        tabContent.addView(TextView(this).apply {
+            text = "The effect floats up from the key while you type."
+            textSize = 13f
+            setTextColor(colorMuted)
+            setPadding(dp(2), 0, dp(2), dp(8))
+        })
+        var i = 0
+        while (i < DiyPrefs.effects.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 3) {
+                if (i + j < DiyPrefs.effects.size) {
+                    val (name, icon) = DiyPrefs.effects[i + j]
+                    row.addView(optionCard(icon + "\n" + name, effect == name, 1f) {
+                        effect = name; refreshTabContent()
+                    })
+                }
+            }
+            tabContent.addView(row)
+            i += 3
+        }
+    }
+
+    private fun buildSounds() {
+        tabContent.addView(sectionTitle("Choose a sound for your keyboard!"))
+        tabContent.addView(sliderRow("Volume", volume, 0, 100) {
+            volume = it
+        })
+        var i = 0
+        while (i < DiyPrefs.sounds.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 3) {
+                if (i + j < DiyPrefs.sounds.size) {
+                    val (name, icon) = DiyPrefs.sounds[i + j]
+                    row.addView(optionCard(icon + "\n" + name, sound == name, 1f) {
+                        sound = name
+                        previewSound()
+                        refreshTabContent()
+                    })
+                }
+            }
+            tabContent.addView(row)
+            i += 3
+        }
+    }
+
+    private fun previewSound() {
+        try {
+            if (sound == "None") return
+            val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            audio?.playSoundEffect(
+                AudioManager.FX_KEYPRESS_STANDARD, volume / 100f
+            )
+        } catch (e: Exception) {
+            // Sound preview is optional.
+        }
+    }
+
+    // -------------------------------------------------------------- Photo
+
+    private fun pickPhoto() {
+        try {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            startActivityForResult(intent, REQUEST_PHOTO)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this, "Photo picker is not available on this phone.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    @Deprecated("Activity result API kept simple for zero dependencies")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_PHOTO) return
+        if (resultCode != RESULT_OK) return // cancelled: change nothing
+        val uri: Uri = data?.data ?: return
+        try {
+            val input = contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("no stream")
+            input.use { stream ->
+                FileOutputStream(File(filesDir, PENDING_PHOTO)).use { out ->
+                    stream.copyTo(out)
+                }
+            }
+            // Verify it really decodes as an image before accepting.
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(File(filesDir, PENDING_PHOTO).absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+                throw IllegalStateException("not an image")
+            }
+            photoPending = true
+            bgType = "photo"
+            refreshPreview()
+            refreshTabContent()
+            Toast.makeText(
+                this, "Photo selected — tap Save to apply 💜", Toast.LENGTH_LONG
+            ).show()
+        } catch (e: Exception) {
+            Toast.makeText(
+                this, "Could not use that photo. Please pick another.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    // -------------------------------------------------------------- Pieces
+
+    private fun sectionTitle(text: String): TextView = TextView(this).apply {
+        this.text = text
+        textSize = 16f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(colorText)
+        setPadding(dp(2), dp(12), dp(2), dp(8))
+    }
+
+    private fun optionCard(
+        label: String,
+        selected: Boolean,
+        weight: Float,
+        onClick: () -> Unit
+    ): TextView = TextView(this).apply {
+        text = label + if (selected) "\n✓" else ""
+        textSize = 15f
+        gravity = Gravity.CENTER
+        setTextColor(colorText)
+        background = if (selected) {
+            roundedBg(colorLavender, 16, strokeColor = colorAccent, strokeWidthDp = 2)
+        } else {
+            roundedBg(colorCard, 16, strokeColor = colorLavender)
+        }
+        setPadding(dp(8), dp(14), dp(8), dp(14))
+        layoutParams = LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, weight)
+            .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+        setOnClickListener { onClick() }
+    }
+
+    private fun sliderRow(
+        label: String,
+        value: Int,
+        min: Int,
+        max: Int,
+        onChange: (Int) -> Unit
+    ): View {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(6), dp(6), dp(6), dp(2))
+        }
+        val title = TextView(this).apply {
+            text = label + ": " + value
+            textSize = 15f
+            setTextColor(colorText)
+        }
+        box.addView(title)
+        box.addView(SeekBar(this).apply {
+            this.max = max - min
+            progress = value - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(
+                    seekBar: SeekBar?, progress: Int, fromUser: Boolean
+                ) {
+                    val newValue = progress + min
+                    title.text = label + ": " + newValue
+                    onChange(newValue)
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+        return box
+    }
+
+    private fun colorPalette(selected: String, onPick: (String) -> Unit): View {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        var i = 0
+        val colors = DiyPrefs.paletteColors
+        while (i < colors.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 5) {
+                if (i + j < colors.size) {
+                    val hex = colors[i + j]
+                    val isSelected = selected == hex
+                    row.addView(TextView(this).apply {
+                        text = when {
+                            hex.isEmpty() -> "Theme"
+                            isSelected -> "✓"
+                            else -> ""
+                        }
+                        textSize = if (hex.isEmpty()) 11f else 16f
+                        typeface = Typeface.DEFAULT_BOLD
+                        gravity = Gravity.CENTER
+                        setTextColor(
+                            if (hex == "#111827" || hex == "#7C4DFF") {
+                                Color.WHITE
+                            } else {
+                                colorText
+                            }
+                        )
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(
+                                if (hex.isEmpty()) colorLavender
+                                else Color.parseColor(hex)
+                            )
+                            setStroke(
+                                dp(if (isSelected) 3 else 1),
+                                if (isSelected) colorAccent else colorLavender
+                            )
+                        }
+                        layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+                            .apply { setMargins(dp(5), dp(5), dp(5), dp(5)) }
+                        setOnClickListener { onPick(hex) }
+                    })
+                }
+            }
+            container.addView(row)
+            i += 5
+        }
+        return container
+    }
+
+    private fun roundedBg(
+        color: Int,
+        radiusDp: Int,
+        strokeColor: Int? = null,
+        strokeWidthDp: Int = 1
+    ): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(radiusDp).toFloat()
+        setColor(color)
+        if (strokeColor != null) setStroke(dp(strokeWidthDp), strokeColor)
+    }
+
+    private fun gradientBg(colors: IntArray, radiusDp: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+        }
+
+    companion object {
+        private const val REQUEST_PHOTO = 7001
+        private const val PENDING_PHOTO = "diy_background_photo_pending.jpg"
+    }
+}
