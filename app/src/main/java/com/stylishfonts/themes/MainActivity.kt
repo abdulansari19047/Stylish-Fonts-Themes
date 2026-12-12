@@ -15,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
@@ -22,6 +23,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.WindowInsets
+import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -37,7 +39,7 @@ import android.widget.Toast
 import org.json.JSONArray
 
 /**
- * Stylish Fonts & Themes — Phase 1 v2.
+ * Stylish Fonts & Themes — Phase 1 v3.
  *
  * Design (from the user's reference videos, original implementation):
  * light lavender background, purple primary, pink-purple gradients,
@@ -46,8 +48,8 @@ import org.json.JSONArray
  *
  * Single-activity app with programmatic UI and zero third-party
  * dependencies. No permissions, no ads, no analytics, no network.
- * The real keyboard arrives in Phase 2; themes picked here are saved
- * and will carry over.
+ * v3 adds the real keyboard (KeyboardService IME): applied themes
+ * and fonts show on it in every app once the user enables it.
  */
 class MainActivity : Activity() {
 
@@ -102,6 +104,26 @@ class MainActivity : Activity() {
     private var pendingTemplatesRefresh: Runnable? = null
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    // ------------------------------------------------------- Keyboard fonts
+    private val typefaceCache = HashMap<Int, Typeface>()
+
+    /** Bundled keyboard font by display name; never crashes the UI. */
+    private fun typefaceFor(fontName: String): Typeface {
+        val font = KeyboardFonts.byName(fontName)
+        typefaceCache[font.resId]?.let { return it }
+        val loaded = try {
+            resources.getFont(font.resId) ?: Typeface.DEFAULT_BOLD
+        } catch (e: Exception) {
+            Typeface.DEFAULT_BOLD
+        }
+        typefaceCache[font.resId] = loaded
+        return loaded
+    }
+
+    private fun selectedKeyboardFontName(): String =
+        prefs.getString("selected_keyboard_font", null)
+            ?: KeyboardFonts.all.first().name
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -395,8 +417,8 @@ class MainActivity : Activity() {
         addTwoColumnRows(themes.map { themeCard(it) })
 
         contentLayout.addView(emptyText(
-            "Pick a theme now — it is saved and will be ready when the " +
-                "keyboard arrives in the next update."
+            "Tap a theme, then Apply — it sets on your keyboard in " +
+                "every app. First time? Enable our keyboard in Settings."
         ))
     }
 
@@ -524,6 +546,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(4))
         })
+        val keyTypeface = typefaceFor(theme.font)
         val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
         for (row in rows) {
             val rowLayout = LinearLayout(this).apply {
@@ -531,7 +554,7 @@ class MainActivity : Activity() {
             }
             for (ch in row) {
                 rowLayout.addView(keyView(
-                    ch.toString(), theme, keyTextSize, keyHeightDp, 1f
+                    ch.toString(), theme, keyTextSize, keyHeightDp, 1f, keyTypeface
                 ))
             }
             box.addView(rowLayout)
@@ -539,12 +562,16 @@ class MainActivity : Activity() {
         val bottomRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        bottomRow.addView(keyView("123", theme, keyTextSize, keyHeightDp, 1.5f))
+        bottomRow.addView(keyView(
+            "123", theme, keyTextSize, keyHeightDp, 1.5f, keyTypeface
+        ))
         bottomRow.addView(keyView(
             theme.emoji + "  space  " + theme.emoji,
-            theme, keyTextSize + 1f, keyHeightDp, 4f
+            theme, keyTextSize + 1f, keyHeightDp, 4f, keyTypeface
         ))
-        bottomRow.addView(keyView("⌫", theme, keyTextSize, keyHeightDp, 1.5f))
+        bottomRow.addView(keyView(
+            "⌫", theme, keyTextSize, keyHeightDp, 1.5f, keyTypeface
+        ))
         box.addView(bottomRow)
 
         // Scatter a few decorations over the corners for a rich look.
@@ -581,7 +608,8 @@ class MainActivity : Activity() {
         theme: ThemeItem,
         textSize: Float,
         heightDp: Int,
-        weight: Float
+        weight: Float,
+        keyTypeface: Typeface
     ): TextView {
         val keyColor = Color.parseColor(theme.keyColor)
         val gloss = GradientDrawable(
@@ -595,7 +623,7 @@ class MainActivity : Activity() {
             text = label
             this.textSize = textSize
             gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = keyTypeface
             setTextColor(Color.parseColor(theme.keyTextColor))
             background = gloss
             maxLines = 1
@@ -621,14 +649,16 @@ class MainActivity : Activity() {
         }
         view.addView(keyboardPreview(theme, keyTextSize = 13f, keyHeightDp = 36))
         view.addView(TextView(this).apply {
-            text = theme.category + " • " + if (theme.premium) "👑 Premium" else "Free"
+            text = theme.category + " • " +
+                (if (theme.premium) "👑 Premium" else "Free") +
+                " • Font: " + theme.font
             textSize = 14f
             setTextColor(colorMuted)
             setPadding(0, dp(12), 0, 0)
         })
         view.addView(TextView(this).apply {
-            text = "Your keyboard will look like this in the next update. " +
-                "Saving the theme now keeps it ready for you."
+            text = "Apply sets this theme (and its " + theme.font +
+                " letters) on your keyboard in every app."
             textSize = 14f
             setTextColor(colorText)
             setPadding(0, dp(6), 0, 0)
@@ -640,13 +670,20 @@ class MainActivity : Activity() {
                 if (theme.premium) {
                     showPremiumDialog()
                 } else {
-                    prefs.edit().putString("selected_theme", theme.name).apply()
-                    Toast.makeText(
-                        this,
-                        "Theme saved 💜 Keyboard arrives in the next update",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    prefs.edit()
+                        .putString("selected_theme", theme.name)
+                        .putString("selected_keyboard_font", theme.font)
+                        .apply()
                     refreshContent()
+                    if (isKeyboardActive()) {
+                        Toast.makeText(
+                            this,
+                            "Theme applied to your keyboard 💜",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        showEnableKeyboardDialog(theme.name)
+                    }
                 }
             }
             .setNeutralButton(
@@ -667,6 +704,19 @@ class MainActivity : Activity() {
     )
 
     private fun buildFontsTab() {
+        // Keyboard fonts (real letter fonts, like the reference app):
+        // every card is written in its own font. Picking one saves it
+        // for the real keyboard (KeyboardService).
+        contentLayout.addView(sectionTitle("Keyboard fonts"))
+        contentLayout.addView(TextView(this).apply {
+            text = "Tap a font to select it for your keyboard."
+            textSize = 13f
+            setTextColor(colorMuted)
+            setPadding(dp(2), 0, dp(2), dp(10))
+        })
+        addTwoColumnRows(KeyboardFonts.all.map { keyboardFontCard(it) })
+
+        contentLayout.addView(sectionTitle("Stylish text styles"))
         val inputCard = cardLayout()
         val inputEdit = EditText(this).apply {
             hint = "Type your name or text here…"
@@ -728,6 +778,74 @@ class MainActivity : Activity() {
         }
         contentLayout.addView(fontsGrid)
         updateFontsGrid()
+    }
+
+    private fun keyboardFontCard(font: KeyboardFont): View {
+        val selected = selectedKeyboardFontName() == font.name
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = if (selected) {
+                roundedBg(colorCardLavender, 16, strokeColor = colorAccent, strokeWidthDp = 2)
+            } else {
+                roundedBg(colorCardLavender, 16)
+            }
+            elevation = dp(1).toFloat()
+            setOnClickListener {
+                prefs.edit().putString("selected_keyboard_font", font.name).apply()
+                Toast.makeText(
+                    this@MainActivity,
+                    font.name + " selected 💜 Open any app and type — " +
+                        "your keyboard letters now use this font",
+                    Toast.LENGTH_LONG
+                ).show()
+                refreshContent()
+            }
+        }
+        val nameRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        nameRow.addView(TextView(this).apply {
+            text = font.name
+            textSize = 19f
+            typeface = typefaceFor(font.name)
+            setTextColor(colorText)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        if (selected) {
+            nameRow.addView(TextView(this).apply {
+                text = "✓"
+                textSize = 15f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = roundedBg(colorAccent, 12)
+                setPadding(dp(7), dp(1), dp(7), dp(1))
+            })
+        }
+        card.addView(nameRow)
+        card.addView(TextView(this).apply {
+            text = "AaBbCc 123"
+            textSize = 15f
+            typeface = typefaceFor(font.name)
+            setTextColor(colorMuted)
+            maxLines = 1
+            setPadding(0, dp(4), 0, 0)
+        })
+        card.addView(TextView(this).apply {
+            text = font.mood
+            textSize = 11f
+            setTextColor(colorMuted)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(4), 0, 0)
+        })
+        return card
     }
 
     private fun scheduleFontsRefresh() {
@@ -868,7 +986,8 @@ class MainActivity : Activity() {
         val testEdit = EditText(this).apply {
             hint = "Type something to test…"
             filters = arrayOf(InputFilter.LengthFilter(300))
-            textSize = 17f
+            textSize = 19f
+            typeface = typefaceFor(selectedKeyboardFontName())
             setTextColor(colorText)
             setHintTextColor(colorMuted)
             inputType = InputType.TYPE_CLASS_TEXT or
@@ -889,7 +1008,37 @@ class MainActivity : Activity() {
             scheduleTemplatesRefresh()
         })
         testCard.addView(testEdit)
+        testCard.addView(TextView(this).apply {
+            text = "Keyboard font: " + selectedKeyboardFontName() +
+                " (change it in the Fonts tab)"
+            textSize = 12f
+            setTextColor(colorMuted)
+            setPadding(dp(2), dp(8), dp(2), 0)
+        })
         contentLayout.addView(testCard)
+
+        // Keyboard status + enable/choose shortcuts
+        val statusCard = cardLayout()
+        statusCard.addView(TextView(this).apply {
+            text = "⌨️ Keyboard: " + keyboardStatusText()
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+        })
+        if (!isKeyboardActive()) {
+            val statusButtons = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(10), 0, 0)
+            }
+            statusButtons.addView(miniButton("Step 1: Enable", primary = true) {
+                openKeyboardSettings()
+            })
+            statusButtons.addView(miniButton("Step 2: Choose", primary = false) {
+                openKeyboardPicker()
+            })
+            statusCard.addView(statusButtons)
+        }
+        contentLayout.addView(statusCard)
 
         // Selected theme
         val theme = Themes.byName(selectedThemeName())
@@ -902,7 +1051,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(10), 0, 0)
         }
         themeRow.addView(TextView(this).apply {
-            text = theme.emoji + " " + theme.name
+            text = theme.emoji + " " + theme.name + " • " + theme.font
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorText)
@@ -1021,13 +1170,13 @@ class MainActivity : Activity() {
         ) { showLanguageDialog() })
         keyboardCard.addView(divider())
         keyboardCard.addView(settingRow(
-            "⌨️", "How to change keyboard",
-            "Keyboard arrives in the next update"
+            "⌨️", "Enable / choose keyboard",
+            keyboardStatusText()
         ) { showHowToChangeKeyboardDialog() })
         keyboardCard.addView(divider())
         keyboardCard.addView(toggleRow(
             "🎵", "Sound Animation",
-            "Typing sounds & effects (next update)", "sound_animation", true
+            "Typing sounds while you type", "sound_animation", true
         ))
         keyboardCard.addView(divider())
         keyboardCard.addView(toggleRow(
@@ -1062,7 +1211,7 @@ class MainActivity : Activity() {
         ) { showPrivacyDialog() })
         helpCard.addView(divider())
         helpCard.addView(settingRow(
-            "ℹ️", "App version", "1.1 (Phase 1 v2)"
+            "ℹ️", "App version", "1.2 (Phase 1 v3)"
         ) { })
         contentLayout.addView(helpCard)
     }
@@ -1208,19 +1357,96 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // ------------------------------------------------- Keyboard enable flow
+    // Android security: no app can enable/select its own keyboard. The
+    // user does two manual steps (same as the reference app); we guide
+    // them and show live status.
+
+    private fun isKeyboardEnabled(): Boolean {
+        return try {
+            val manager = getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? InputMethodManager ?: return false
+            manager.enabledInputMethodList.any { it.packageName == packageName }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun isKeyboardActive(): Boolean {
+        return try {
+            val current = Settings.Secure.getString(
+                contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD
+            )
+            current != null && current.startsWith(packageName)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun keyboardStatusText(): String = when {
+        isKeyboardActive() -> "✅ Active — themes apply in every app"
+        isKeyboardEnabled() -> "Enabled — tap to choose it as your keyboard"
+        else -> "Not enabled yet — tap to turn it on"
+    }
+
+    private fun openKeyboardSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Open phone Settings → System → Languages & input → " +
+                    "On-screen keyboard, then turn on Stylish Fonts & Themes",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun openKeyboardPicker() {
+        try {
+            val manager = getSystemService(Context.INPUT_METHOD_SERVICE)
+                as? InputMethodManager
+            manager?.showInputMethodPicker()
+        } catch (e: Exception) {
+            openKeyboardSettings()
+        }
+    }
+
+    private fun showEnableKeyboardDialog(themeName: String) {
+        AlertDialog.Builder(this)
+            .setTitle("💜 Theme saved: " + themeName)
+            .setMessage(
+                "One last step so this theme shows when you type in " +
+                    "WhatsApp, Instagram and every app:\n\n" +
+                    "Step 1 — Enable: turn ON \"Stylish Fonts & Themes\" " +
+                    "in keyboard settings.\n" +
+                    "Step 2 — Choose: pick \"Stylish Fonts & Themes\" as " +
+                    "your keyboard.\n\n" +
+                    "Android asks you to do these two steps yourself for " +
+                    "your safety — every keyboard app works this way."
+            )
+            .setPositiveButton("Step 1: Enable") { _, _ -> openKeyboardSettings() }
+            .setNeutralButton("Step 2: Choose") { _, _ -> openKeyboardPicker() }
+            .setNegativeButton("Later", null)
+            .show()
+    }
+
     private fun showHowToChangeKeyboardDialog() {
         AlertDialog.Builder(this)
-            .setTitle("⌨️ How to change keyboard")
+            .setTitle("⌨️ Enable / choose keyboard")
             .setMessage(
-                "The Stylish Fonts keyboard is coming in the next update " +
-                    "(Phase 2). Your selected theme and settings are already " +
-                    "saved and will be ready.\n\n" +
-                    "When it arrives: open Settings here, tap \"Enable " +
-                    "keyboard\", turn on Stylish Fonts & Themes, then choose " +
-                    "it as your keyboard. You will type fancy fonts directly " +
-                    "in WhatsApp, Instagram and every other app."
+                keyboardStatusText() + "\n\n" +
+                    "Step 1 — Enable: turn ON \"Stylish Fonts & Themes\" " +
+                    "in keyboard settings.\n" +
+                    "Step 2 — Choose: pick \"Stylish Fonts & Themes\" as " +
+                    "your keyboard.\n\n" +
+                    "After that, every theme and font you apply here shows " +
+                    "when you type in any app. Tip: while typing, tap the " +
+                    "🌐 key to switch back to your old keyboard anytime."
             )
-            .setPositiveButton("OK", null)
+            .setPositiveButton("Step 1: Enable") { _, _ -> openKeyboardSettings() }
+            .setNeutralButton("Step 2: Choose") { _, _ -> openKeyboardPicker() }
+            .setNegativeButton("Close", null)
             .show()
     }
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keyboard (IME) declaration. Subtypes let Android offer this keyboard
+     for English, Hindi, German and French typing. -->
+<input-method xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.stylishfonts.themes.MainActivity"
+    android:supportsSwitchingToNextInputMethod="true">
+
+    <subtype
+        android:label="English"
+        android:imeSubtypeLocale="en_US"
+        android:imeSubtypeMode="keyboard" />
+
+    <subtype
+        android:label="Hindi"
+        android:imeSubtypeLocale="hi_IN"
+        android:imeSubtypeMode="keyboard" />
+
+    <subtype
+        android:label="Deutsch"
+        android:imeSubtypeLocale="de_DE"
+        android:imeSubtypeMode="keyboard" />
+
+    <subtype
+        android:label="Français"
+        android:imeSubtypeLocale="fr_FR"
+        android:imeSubtypeMode="keyboard" />
+
+</input-method>
