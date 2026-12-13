@@ -23,11 +23,11 @@ android {
     // the default debug key so the build never breaks.
     val keystorePath = System.getenv("KEYSTORE_PATH")
     val hasPermanentKey = !keystorePath.isNullOrEmpty() &&
-        java.io.File(keystorePath).exists()
+        file(keystorePath).exists()
     signingConfigs {
         if (hasPermanentKey) {
             create("permanent") {
-                storeFile = java.io.File(keystorePath)
+                storeFile = file(keystorePath)
                 storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = System.getenv("KEY_ALIAS")
                 keyPassword = System.getenv("KEY_PASSWORD")
