@@ -707,7 +707,7 @@ class MainActivity : Activity() {
             includeFontPadding = false
             setPadding(0, 0, 0, dp(2))
         })
-        val keyTypeface = typefaceFor(theme.font)
+        val keyTypeface = typefaceFor(if (theme.imageAsset.isNotEmpty()) "Fredoka" else theme.font) // v14
         // Number row 1-0 on top, this theme's own colour (v6) — the
         // same colour the real keyboard uses for this theme.
         val numRow = LinearLayout(this).apply {
@@ -850,7 +850,7 @@ class MainActivity : Activity() {
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(blend(keyColor, Color.WHITE, 0.35f), keyColor)
             ).apply {
-                cornerRadius = dp(13).toFloat()
+                cornerRadius = dp(6).toFloat() // v14 square puffy
                 setStroke(
                     dp(2), blend(Color.parseColor(theme.accent), Color.WHITE, 0.25f),
                     dp(4).toFloat(), dp(3).toFloat()

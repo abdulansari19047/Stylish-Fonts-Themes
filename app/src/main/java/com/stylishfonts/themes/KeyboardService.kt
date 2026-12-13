@@ -108,7 +108,10 @@ class KeyboardService : InputMethodService() {
         } else {
             theme.font
         }
-        val keyTypeface = typefaceFor(fontName)
+        val fancyTheme = theme.imageAsset.isNotEmpty()
+        // v14: Fancy card shows bold uppercase letters; decorative
+        // script theme fonts made labels look lowercase/unreadable.
+        val keyTypeface = typefaceFor(if (fancyTheme) "Fredoka" else fontName)
         val language = prefs.getString("language", "English") ?: "English"
         val numberRow = prefs.getBoolean("number_row", true) // v5: always on by default
         diyFontScale = if (diyMatchesTheme) {
@@ -238,14 +241,14 @@ class KeyboardService : InputMethodService() {
                     else -> listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 }
                 root.addView(keyRow(
-                    rows[0].map { displayLetter(it) }, theme, keyTypeface, 54,
+                    rows[0].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
                     rowIndex = 1
-                ) { commit(it, styled = true); afterLetterTyped() })
+                ) { commit(if (fancyTheme && !shifted) it.lowercase() else it, styled = true); afterLetterTyped() })
                 root.addView(keyRow(
-                    rows[1].map { displayLetter(it) }, theme, keyTypeface, 54,
+                    rows[1].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
                     sidePaddingDp = if (rows[1].length < 10) 14 else 2,
                     rowIndex = 2
-                ) { commit(it, styled = true); afterLetterTyped() })
+                ) { commit(if (fancyTheme && !shifted) it.lowercase() else it, styled = true); afterLetterTyped() })
                 // Shift + letters + backspace.
                 val third = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -274,12 +277,12 @@ class KeyboardService : InputMethodService() {
                     setInputView(buildKeyboard())
                 })
                 for ((chIndex, ch) in rows[2].withIndex()) {
-                    val label = displayLetter(ch)
+                    val label = displayLetter(ch, fancyTheme)
                     third.addView(key(
                         label, theme, keyTypeface, 54, 1f,
                         keyIndex = chIndex, rowIndex = 3
                     ) {
-                        commit(label, styled = true)
+                        commit(if (fancyTheme && !shifted) label.lowercase() else label, styled = true)
                         afterLetterTyped()
                     })
                 }
@@ -621,8 +624,10 @@ class KeyboardService : InputMethodService() {
         )
     }
 
-    private fun displayLetter(ch: Char): String =
-        if (shifted) ch.uppercaseChar().toString() else ch.toString()
+    private fun displayLetter(ch: Char, fancy: Boolean = false): String =
+        // v14: Fancy labels always uppercase like baked card;
+        // typed character still follows shift state.
+        if (shifted || fancy) ch.uppercaseChar().toString() else ch.toString()
 
     private fun keyRow(
         labels: List<String>,
@@ -708,7 +713,7 @@ class KeyboardService : InputMethodService() {
             themeShape
         }
         val radiusDp = when (effectiveShape) {
-            "Plush" -> 16
+            "Plush" -> 7 // v14 square puffy like card, not oval
             "Square" -> 2
             "Pill" -> 24
             "Rounded" -> 10

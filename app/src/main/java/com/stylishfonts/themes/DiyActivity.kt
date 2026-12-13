@@ -593,7 +593,7 @@ class DiyActivity : Activity() {
             themeShape
         }
         val radius = when (effectiveShape) {
-            "Plush" -> dp(14).toFloat()
+            "Plush" -> dp(6).toFloat() // v14 square puffy like card
             "Square" -> dp(2).toFloat()
             "Pill" -> dp(24).toFloat()
             "Rounded" -> dp(10).toFloat()
@@ -636,7 +636,7 @@ class DiyActivity : Activity() {
             textSize = (if (label.length > 3) 11f else 14f) * fontSize / 100f
             setLineSpacing(0f, 0.85f)
             gravity = Gravity.CENTER
-            typeface = typefaceFor(fontName)
+            typeface = typefaceFor(if (theme.imageAsset.isNotEmpty()) "Fredoka" else fontName) // v14
             setTextColor(
                 if (fancyRed) {
                     Color.WHITE
