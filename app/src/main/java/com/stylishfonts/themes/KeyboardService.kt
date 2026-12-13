@@ -101,9 +101,10 @@ class KeyboardService : InputMethodService() {
         // newly applied theme must appear exactly as previewed until
         // the user customises that theme in DIY and saves it.
         diyMatchesTheme =
-            prefs.getString(DiyPrefs.THEME_NAME, null) == theme.name
+            (prefs.getString(DiyPrefs.BASE_THEME_ID, null)
+                ?: prefs.getString(DiyPrefs.THEME_NAME, null)) == theme.name
         val fontName = if (diyMatchesTheme) {
-            prefs.getString("selected_keyboard_font", null) ?: theme.font
+            prefs.getString(DiyPrefs.FONT_NAME, null) ?: theme.font
         } else {
             theme.font
         }
@@ -136,9 +137,9 @@ class KeyboardService : InputMethodService() {
             50
         }
         diyKeyShape = if (diyMatchesTheme) {
-            prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+            prefs.getString(DiyPrefs.KEY_SHAPE, "Theme") ?: "Theme"
         } else {
-            "Glossy"
+            "Theme"
         }
         diyEffect = prefs.getString(DiyPrefs.EFFECT, "None") ?: "None"
         diyEffectSize = prefs.getInt(DiyPrefs.EFFECT_SIZE, 100)
@@ -338,6 +339,9 @@ class KeyboardService : InputMethodService() {
                                 )
                                     .putString(
                                         "selected_keyboard_font", theme.font
+                                    )
+                                    .putString(
+                                        DiyPrefs.FONT_NAME, theme.font
                                     )
                                     .putString(
                                         DiyPrefs.UNICODE_STYLE, styleName
@@ -600,89 +604,53 @@ class KeyboardService : InputMethodService() {
                 diyKbBrightness
             )
         }
-        val plushLook = diyKeyShape == "Glossy" && theme.keyStyle == "Plush"
-        val numberPlush = accentRow && diyNumberStyle == "Plush"
+        val themeShape =
+            if (diyKeyShape == "Theme") theme.keyStyle else diyKeyShape
         val effectiveShape = if (accentRow && diyNumberStyle != "Theme") {
             diyNumberStyle
         } else {
-            diyKeyShape
+            themeShape
         }
-        val radiusDp = if (plushLook || numberPlush) 16
-        else when (effectiveShape) {
+        val radiusDp = when (effectiveShape) {
+            "Plush" -> 16
             "Square" -> 2
             "Pill" -> 24
             "Rounded" -> 10
             else -> 9
         }
-        // DIY shape (when changed from Glossy) wins; otherwise the
-        // theme's own key look gives generated themes their variety.
-        val look = when {
-            accentRow && diyNumberStyle != "Theme" -> diyNumberStyle
-            effectiveShape != "Glossy" -> effectiveShape
-            else -> theme.keyStyle
-        }
-        val normal: GradientDrawable = when (look) {
-            "Outline" -> GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(radiusDp).toFloat()
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(2), keyColor)
-            }
-            "Flat", "Dark" -> GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(radiusDp).toFloat()
-                setColor(
-                    if (highlighted) {
-                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
-                    } else {
-                        keyColor
-                    }
-                )
-            }
-            "Translucent" -> GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(radiusDp).toFloat()
-                setColor(
-                    Color.argb(
-                        150, Color.red(keyColor), Color.green(keyColor),
-                        Color.blue(keyColor)
-                    )
-                )
-                setStroke(dp(1), blend(keyColor, Color.WHITE, 0.4f))
-            }
-            "Plush" -> GradientDrawable(
-                // Puffy felt key: soft light top, big radius, dashed
-                // stitch border in the theme accent colour.
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    blend(keyColor, Color.WHITE, 0.35f),
-                    if (highlighted) {
-                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
-                    } else {
-                        keyColor
-                    }
-                )
-            ).apply {
-                cornerRadius = dp(radiusDp).toFloat()
-                setStroke(
+        // v12: DIY shape override wins; "Theme" (default after apply)
+        // shows the applied theme's exact key look, matching DIY.
+        val look = effectiveShape
+        // Key style changes ONLY shape/corner/border. Fill gradient
+        // and colours are identical for every style (blend factor
+        // from the theme's own look), so choosing Rounded/Square/
+        // Pill/Outline/Flat/Glossy/Plush never recolours keys,
+        // letters, number row or red accent keys.
+        val normal: GradientDrawable = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                blend(
+                    keyColor, Color.WHITE,
+                    if (theme.keyStyle == "Plush") 0.35f else 0.55f
+                ),
+                if (highlighted) {
+                    blend(keyColor, Color.parseColor(theme.accent), 0.45f)
+                } else {
+                    keyColor
+                }
+            )
+        ).apply {
+            cornerRadius = dp(radiusDp).toFloat()
+            when (look) {
+                "Plush" -> setStroke(
                     dp(2),
                     blend(Color.parseColor(theme.accent), Color.WHITE, 0.25f),
                     dp(5).toFloat(), dp(4).toFloat()
                 )
-            }
-            else -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    blend(keyColor, Color.WHITE, 0.55f),
-                    if (highlighted) {
-                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
-                    } else {
-                        keyColor
-                    }
+                "Outline" -> setStroke(dp(2), keyColor)
+                else -> setStroke(
+                    dp(1), blend(keyColor, Color.BLACK, 0.18f)
                 )
-            ).apply {
-                cornerRadius = dp(radiusDp).toFloat()
-                setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
             }
         }
         val pressed = GradientDrawable().apply {

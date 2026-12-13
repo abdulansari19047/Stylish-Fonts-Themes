@@ -42,6 +42,8 @@ object DiyPrefs {
     const val VOLUME = "diy_volume" // 0..100, default 50
     const val UNICODE_STYLE = "diy_unicode_style" // "" = normal typing
     const val THEME_NAME = "diy_theme_name" // theme these DIY visuals belong to
+    const val BASE_THEME_ID = "diy_base_theme_id" // v12: theme DIY starts from
+    const val FONT_NAME = "diy_font_name" // v12: DIY font for base theme
 
     /**
      * Applying a theme starts from that exact theme. Clear every saved
@@ -54,6 +56,7 @@ object DiyPrefs {
         themeName: String
     ): SharedPreferences.Editor = editor
         .putString(THEME_NAME, themeName)
+        .putString(BASE_THEME_ID, themeName)
         .putString(BG_TYPE, "theme")
         .putString(BG_COLORS, "")
         .putString(BG_DECO, "")
@@ -64,7 +67,7 @@ object DiyPrefs {
         .putString(KEY_COLOR, "")
         .putInt(FONT_SIZE, 100)
         .putInt(KB_HEIGHT, 100)
-        .putString(KEY_SHAPE, "Glossy")
+        .putString(KEY_SHAPE, "Theme") // v12: theme's own key look, not always Glossy
         .putString(DECO_EMOJI, "")
         .putString(NUMBER_COLOR, "")
         .putString(NUMBER_STYLE, "Theme")
@@ -136,8 +139,10 @@ object DiyPrefs {
         "#BFDBFE", "#FBCFE8", "#78350F", "#4B5563"
     )
 
+    // "Theme" = the applied theme's own key look (v12 default, so DIY
+    // opens exactly like the selected theme); user can still override.
     val keyShapes: List<String> =
-        listOf("Glossy", "Rounded", "Square", "Pill", "Outline", "Flat")
+        listOf("Theme", "Glossy", "Plush", "Rounded", "Square", "Pill", "Outline", "Flat")
 
     // v5: 70 typing effects (None + 69 emoji stickers, reference-style grid).
     // Emoji chosen to render on Android 12 (no Unicode 14+ glyphs).

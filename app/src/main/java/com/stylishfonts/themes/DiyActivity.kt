@@ -54,7 +54,7 @@ class DiyActivity : Activity() {
     private var keyColor: String = ""
     private var fontSize: Int = 100
     private var kbHeight: Int = 100
-    private var keyShape: String = "Glossy"
+    private var keyShape: String = "Theme"
     private var decoEmoji: String = ""
     private var effect: String = "None"
     private var effectSize: Int = 100 // percent 50..200 (v8)
@@ -199,8 +199,11 @@ class DiyActivity : Activity() {
         // DIY visuals belong to one theme. If another theme was applied
         // after the last DIY save (or this is an older install with no
         // theme marker), start DIY from the applied theme exactly.
+        // v12: base-theme marker (fallback to old marker for upgrades).
         val diyMatchesTheme =
-            prefs.getString(DiyPrefs.THEME_NAME, null) == selectedTheme.name
+            (prefs.getString(DiyPrefs.BASE_THEME_ID, null)
+                ?: prefs.getString(DiyPrefs.THEME_NAME, null)) ==
+                selectedTheme.name
         loadedForTheme = selectedTheme.name
         diyMatchedThemeOnLoad = diyMatchesTheme
         bgType = if (diyMatchesTheme) {
@@ -244,9 +247,9 @@ class DiyActivity : Activity() {
             100
         }
         keyShape = if (diyMatchesTheme) {
-            prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+            prefs.getString(DiyPrefs.KEY_SHAPE, "Theme") ?: "Theme"
         } else {
-            "Glossy"
+            "Theme" // theme's own shape/look (Plush/Flat/Outline/...)
         }
         decoEmoji = if (diyMatchesTheme) {
             prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: ""
@@ -283,8 +286,10 @@ class DiyActivity : Activity() {
         } else {
             ""
         }
+        // v12: DIY font is stored per base theme; the global font pref
+        // (changed from Fonts tab) must not cover the theme's font here.
         fontName = if (diyMatchesTheme) {
-            prefs.getString("selected_keyboard_font", null)
+            prefs.getString(DiyPrefs.FONT_NAME, null)
                 ?: selectedTheme.font
         } else {
             selectedTheme.font
@@ -302,6 +307,8 @@ class DiyActivity : Activity() {
             }
             val editor = prefs.edit()
                 .putString(DiyPrefs.THEME_NAME, loadedForTheme)
+                .putString(DiyPrefs.BASE_THEME_ID, loadedForTheme)
+                .putString(DiyPrefs.FONT_NAME, fontName)
                 .putString(DiyPrefs.BG_TYPE, bgType)
                 .putString(DiyPrefs.BG_COLORS, bgColors)
                 .putString(DiyPrefs.BG_DECO, bgDeco)
@@ -514,8 +521,8 @@ class DiyActivity : Activity() {
         keyIndex: Int = 0,
         rowIndex: Int = 0
     ): TextView {
-        val plushLook = keyShape == "Glossy" && theme.keyStyle == "Plush"
-        val numberPlush = accentRow && numberStyle == "Plush"
+        // v12: "Theme" shape = applied theme's exact key look.
+        val themeShape = if (keyShape == "Theme") theme.keyStyle else keyShape
         // v11 Fancy: red accent char keys (W, G) unless user key colour.
         val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
             keyColor.isEmpty() && (label == "W" || label == "G")
@@ -531,7 +538,9 @@ class DiyActivity : Activity() {
                 kbBrightness
             )
         } else {
-            val themeKey = if (plushLook && (keyIndex + rowIndex) % 3 == 0 &&
+            // Colour must not change with key style: alternating
+            // plush colours belong to the THEME, not selected shape.
+            val themeKey = if (theme.keyStyle == "Plush" && (keyIndex + rowIndex) % 3 == 0 &&
                 theme.altKeyColor.isNotEmpty()
             ) {
                 theme.altKeyColor
@@ -546,47 +555,42 @@ class DiyActivity : Activity() {
         val effectiveShape = if (accentRow && numberStyle != "Theme") {
             numberStyle
         } else {
-            keyShape
+            themeShape
         }
-        val radius = if (plushLook || numberPlush) dp(14).toFloat()
-        else when (effectiveShape) {
+        val radius = when (effectiveShape) {
+            "Plush" -> dp(14).toFloat()
             "Square" -> dp(2).toFloat()
             "Pill" -> dp(24).toFloat()
             "Rounded" -> dp(10).toFloat()
             else -> dp(8).toFloat()
         }
-        val bg = when (effectiveShape) {
-            "Outline" -> GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radius
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(2), baseKey)
-            }
-            "Flat" -> GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = radius
-                setColor(baseKey)
-            }
-            else -> GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    DiyPrefs.blend(baseKey, Color.WHITE, if (plushLook || numberPlush) 0.35f else 0.55f),
-                    baseKey
+        // Key style changes ONLY shape/corner/border. Fill gradient
+        // and colours are identical for every style (blend factor
+        // comes from the theme's own look, not the selected shape),
+        // so Rounded/Square/Pill/Outline/Flat never recolour keys.
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                DiyPrefs.blend(
+                    baseKey, Color.WHITE,
+                    if (theme.keyStyle == "Plush") 0.35f else 0.55f
+                ),
+                baseKey
+            )
+        ).apply {
+            cornerRadius = radius
+            when (effectiveShape) {
+                "Plush" -> setStroke(
+                    dp(2),
+                    DiyPrefs.blend(
+                        Color.parseColor(theme.accent), Color.WHITE, 0.25f
+                    ),
+                    dp(4).toFloat(), dp(3).toFloat()
                 )
-            ).apply {
-                cornerRadius = radius
-                if (plushLook || numberPlush) {
-                    // Dashed stitch border, felt-toy style.
-                    setStroke(
-                        dp(2),
-                        DiyPrefs.blend(
-                            Color.parseColor(theme.accent), Color.WHITE, 0.25f
-                        ),
-                        dp(4).toFloat(), dp(3).toFloat()
-                    )
-                } else {
-                    setStroke(dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f))
-                }
+                "Outline" -> setStroke(dp(2), baseKey)
+                else -> setStroke(
+                    dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f)
+                )
             }
         }
         val height = (30 * kbHeight / 100).coerceIn(20, 44)

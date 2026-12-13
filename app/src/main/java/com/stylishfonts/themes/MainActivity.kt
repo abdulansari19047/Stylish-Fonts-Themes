@@ -914,6 +914,31 @@ class MainActivity : Activity() {
             setTextColor(colorText)
             setPadding(0, dp(6), 0, 0)
         })
+        // v12: DIY must start from THIS theme — apply it first, then
+        // open DIY so every aspect (bg/font/shape/number) matches.
+        view.addView(Button(this).apply {
+            text = "🎨 DIY with this theme"
+            setOnClickListener {
+                DiyPrefs.resetVisualForTheme(
+                    prefs.edit()
+                        .putString("selected_theme", theme.name)
+                        .putString("selected_keyboard_font", theme.font)
+                        .putString(DiyPrefs.FONT_NAME, theme.font),
+                    theme.name
+                ).apply()
+                try {
+                    startActivity(
+                        Intent(this@MainActivity, DiyActivity::class.java)
+                    )
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "DIY Keyboard could not open.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        })
         AlertDialog.Builder(this)
             .setTitle(theme.emoji + " " + theme.name)
             .setView(view)
@@ -922,7 +947,8 @@ class MainActivity : Activity() {
                     DiyPrefs.resetVisualForTheme(
                         prefs.edit()
                             .putString("selected_theme", theme.name)
-                            .putString("selected_keyboard_font", theme.font),
+                            .putString("selected_keyboard_font", theme.font)
+                            .putString(DiyPrefs.FONT_NAME, theme.font),
                         theme.name
                     ).apply()
                     refreshContent()
@@ -1051,11 +1077,13 @@ class MainActivity : Activity() {
                 ) {
                     prefs.edit()
                         .putString("selected_keyboard_font", font.name)
+                        .putString(DiyPrefs.FONT_NAME, font.name)
                         .apply()
                 } else {
                     DiyPrefs.resetVisualForTheme(
                         prefs.edit()
-                            .putString("selected_keyboard_font", font.name),
+                            .putString("selected_keyboard_font", font.name)
+                            .putString(DiyPrefs.FONT_NAME, font.name),
                         theme.name
                     ).apply()
                 }
