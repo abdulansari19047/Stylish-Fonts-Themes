@@ -13,12 +13,39 @@ android {
         applicationId = "com.stylishfonts.themes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 5
+        versionName = "1.4"
+    }
+
+    // Permanent test signing (v5): when the workflow provides the
+    // keystore via env vars (GitHub Secrets), sign with that one key so
+    // updates install over the old app. Without env vars, fall back to
+    // the default debug key so the build never breaks.
+    val keystorePath = System.getenv("KEYSTORE_PATH")
+    val hasPermanentKey = !keystorePath.isNullOrEmpty() &&
+        java.io.File(keystorePath).exists()
+    signingConfigs {
+        if (hasPermanentKey) {
+            create("permanent") {
+                storeFile = java.io.File(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+                storeType = "PKCS12"
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            if (hasPermanentKey) {
+                signingConfig = signingConfigs.getByName("permanent")
+            }
+        }
         release {
+            if (hasPermanentKey) {
+                signingConfig = signingConfigs.getByName("permanent")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -1,7 +1,7 @@
 package com.stylishfonts.themes
 
 /**
- * Keyboard themes for Stylish Fonts & Themes (Phase 1 v4 — 330 themes).
+ * Keyboard themes for Stylish Fonts & Themes (Phase 1 v5 — 400 themes).
  *
  * Every theme here is original: a colour palette + emoji decoration drawn
  * in code as a mini keyboard preview. No copied artwork and no movie,
@@ -60,8 +60,8 @@ object Themes {
 
     private val handcrafted: List<ThemeItem> = listOf(
         // Trending
-        ThemeItem("Lavender Dream", "Trending", "💜", "#EDE7FF", "#FBCFE8", "#FFFFFF", "#5B21B6", accent = "#A78BFA", decorations = "💜 ✨ 🌸 🫧", font = "Comfortaa"),
-        ThemeItem("Pink Soda", "Trending", "🫧", "#FCE7F3", "#F9A8D4", "#FFFFFF", "#9D174D", accent = "#EC4899", decorations = "🫧 💗 🍓 ✨", font = "Baloo 2"),
+        ThemeItem("Lavender Dream", "Trending", "💜", "#EDE7FF", "#FBCFE8", "#FFFFFF", "#5B21B6", accent = "#A78BFA", decorations = "💜 ✨ 🌸 💧", font = "Comfortaa"),
+        ThemeItem("Pink Soda", "Trending", "💧", "#FCE7F3", "#F9A8D4", "#FFFFFF", "#9D174D", accent = "#EC4899", decorations = "💧 💗 🍓 ✨", font = "Baloo 2"),
         ThemeItem("Purple Galaxy Glow", "Trending", "✨", "#4C1D95", "#DB2777", "#2E1065", "#F5D0FE", premium = true, accent = "#F472B6", decorations = "✨ 🌌 💜 ⭐", font = "Orbitron"),
 
         // Christmas
@@ -111,7 +111,7 @@ object Themes {
 
         // Cartoon (original pop colours, no characters)
         ThemeItem("Comic Pop", "Cartoon", "💥", "#FEF08A", "#FCA5A5", "#FFFFFF", "#B91C1C", accent = "#F59E0B", decorations = "💥 ⭐ 🎈 ✨", font = "Coiny"),
-        ThemeItem("Bubble Toon", "Cartoon", "🫧", "#BAE6FD", "#FBCFE8", "#FFFFFF", "#0369A1", accent = "#38BDF8", decorations = "🫧 🎈 🌈 💗", font = "Baloo 2"),
+        ThemeItem("Bubble Toon", "Cartoon", "💧", "#BAE6FD", "#FBCFE8", "#FFFFFF", "#0369A1", accent = "#38BDF8", decorations = "💧 🎈 🌈 💗", font = "Baloo 2"),
         ThemeItem("Retro Toon", "Cartoon", "📺", "#FFFBEB", "#99F6E4", "#FFFFFF", "#0F766E", premium = true, accent = "#14B8A6", decorations = "📺 ⭐ 🎈 ✨", font = "Irish Grover"),
 
         // Holiday / festival
@@ -131,8 +131,11 @@ object Themes {
     )
 
     /** All themes: 42 handcrafted first (stable identity/order for saved
-     *  selections), then 288 generated = 330 total (v4). */
-    val allThemes: List<ThemeItem> by lazy { handcrafted + generatedThemes() }
+     *  selections), then 288 generated (v4), then 70 premium-quality
+     *  themes appended (v5) = 400 total. Existing order never changes. */
+    val allThemes: List<ThemeItem> by lazy {
+        handcrafted + generatedThemes() + premiumThemes()
+    }
 
     private data class Palette(
         val category: String, val emoji: String, val bgStart: String,
@@ -141,7 +144,7 @@ object Themes {
     )
 
     private val palettes: List<Palette> = listOf(
-        Palette("Trending", "💜", "#EDE9FE", "#FBCFE8", "#FFFFFF", "#6D28D9", "#EC4899", "💜 ✨ 🌸 🫧"),
+        Palette("Trending", "💜", "#EDE9FE", "#FBCFE8", "#FFFFFF", "#6D28D9", "#EC4899", "💜 ✨ 🌸 💧"),
         Palette("Trending", "🔥", "#FFF7ED", "#FDBA74", "#FFFFFF", "#9A3412", "#F97316", "🔥 ⭐ ✨ 🧡"),
         Palette("Christmas", "🎄", "#F0FDF4", "#FECACA", "#FFFFFF", "#166534", "#DC2626", "🎄 ❄️ 🎁 ⭐"),
         Palette("Christmas", "❄️", "#EFF6FF", "#A5F3FC", "#FFFFFF", "#155E75", "#06B6D4", "❄️ ⛄ ⭐ 🔔"),
@@ -179,7 +182,7 @@ object Themes {
         Palette("Galaxy", "⭐", "#111827", "#3730A3", "#1F2937", "#E0E7FF", "#818CF8", "⭐ 🌙 🌌 ✨"),
         Palette("Dark", "🖤", "#09090B", "#27272A", "#18181B", "#FAFAFA", "#71717A", "🖤 🤍 ✨ ⭐"),
         Palette("Dark", "🌙", "#0F172A", "#1E293B", "#1E293B", "#E2E8F0", "#64748B", "🌙 ⭐ 🖤 ✨"),
-        Palette("Trending", "💎", "#ECFEFF", "#A5F3FC", "#FFFFFF", "#0E7490", "#22D3EE", "💎 ✨ 🫧 💙"),
+        Palette("Trending", "💎", "#ECFEFF", "#A5F3FC", "#FFFFFF", "#0E7490", "#22D3EE", "💎 ✨ 💧 💙"),
         Palette("Cute", "🍓", "#FFF1F2", "#FDA4AF", "#FFFFFF", "#9F1239", "#FB7185", "🍓 💗 🌸 ✨"),
         Palette("Aesthetic", "☕", "#FEF3C7", "#D6A05A", "#FFFBEB", "#78350F", "#B45309", "☕ 🤎 🥐 ✨"),
         Palette("Neon", "💗", "#500724", "#EC4899", "#831843", "#FCE7F3", "#F472B6", "💗 ⚡ 🌃 ✨"),
@@ -207,7 +210,7 @@ object Themes {
         val taken = handcrafted.map { it.name }.toMutableSet()
         val out = ArrayList<ThemeItem>()
         val keyStyles = listOf("Glossy", "Flat", "Translucent", "Outline", "Dark")
-        val extraDeco = listOf("✨", "⭐", "💫", "🌟", "🫧", "💎", "🎀", "🌸")
+        val extraDeco = listOf("✨", "⭐", "💫", "🌟", "💧", "💎", "🎀", "🌸")
         var index = 0
         // Noun-outer loop + coprime strides through palettes/fonts, so
         // neighbouring cards in the grid contrast strongly (different
@@ -241,6 +244,90 @@ object Themes {
                         decorations = palette.decorations + " " +
                             extraDeco[index % extraDeco.size],
                         font = fonts[(index * 13) % fonts.size],
+                        gradientDir = index % 4,
+                        keyStyle = keyStyle
+                    )
+                )
+                index++
+            }
+        }
+        return out
+    }
+
+    /**
+     * 70 premium-quality themes (v5, user request 330 -> 400): richest
+     * palettes (gold luxury, jewel tones, galaxy, royal, neon premium,
+     * pastel premium, seasonal premium), layered 5-emoji decorations,
+     * best display fonts, glossy/dark/translucent key contrast variants.
+     * premium = true is data only for later re-gating; UI locks stay OFF
+     * during the user's test period, so all 70 apply free like the rest.
+     * Families are interleaved round-robin so neighbouring cards in the
+     * grid contrast strongly; names always match their palette family.
+     */
+    private fun premiumThemes(): List<ThemeItem> {
+        val families: List<Pair<Palette, List<String>>> = listOf(
+            Palette("Trending", "👑", "#1C1005", "#92400E", "#451A03", "#FDE68A", "#F59E0B", "👑 💎 ✨ 🏆 ⭐") to
+                listOf("Imperial Gold Noir", "Champagne Diamonds", "Obsidian Gold", "Golden Crown Luxe", "24K Royal Shine"),
+            Palette("Nature", "💚", "#022C22", "#065F46", "#064E3B", "#D1FAE5", "#34D399", "💚 💎 🌿 ✨ ⭐") to
+                listOf("Royal Emerald", "Jade Emperor", "Emerald Velvet", "Forest Jewel", "Malachite Royale"),
+            Palette("Galaxy", "💙", "#0B1030", "#1D4ED8", "#172554", "#DBEAFE", "#60A5FA", "💙 💎 ⭐ 🌌 ✨") to
+                listOf("Sapphire Crown", "Midnight Sapphire", "Blue Diamond Sky", "Celestial Sapphire", "Sapphire Nebula"),
+            Palette("Holiday", "❤️", "#2A060B", "#9F1239", "#4C0519", "#FFE4E6", "#FB7185", "❤️ 💎 🌹 ✨ ⭐") to
+                listOf("Ruby Velvet", "Crimson Royale", "Ruby Heart Luxe", "Garnet Night", "Scarlet Jewel Box"),
+            Palette("Galaxy", "🔮", "#1E0633", "#7C3AED", "#3B0764", "#F5D0FE", "#E879F9", "🔮 💜 ✨ 🌌 💎") to
+                listOf("Amethyst Royale", "Violet Nebula Luxe", "Purple Crystal Palace", "Amethyst Aurora", "Royal Violet Mist"),
+            Palette("Candy", "🌹", "#FFF1F2", "#F9A8D4", "#FFFFFF", "#9D174D", "#E11D48", "🌹 💎 🎀 ✨ 💗") to
+                listOf("Rose Gold Blush", "Pearl Opulence", "Blush Diamond", "Rose Quartz Luxe", "Pink Champagne"),
+            Palette("Space", "🌌", "#05010F", "#4C1D95", "#1E1B4B", "#E9D5FF", "#F472B6", "🌌 ⭐ 💫 🪐 ✨") to
+                listOf("Galaxy Emperor", "Nebula Diamond", "Starlight Royale", "Cosmos Velvet", "Milky Way Luxe"),
+            Palette("Neon", "⚡", "#0A001F", "#6D28D9", "#1E1B4B", "#A5F3FC", "#22D3EE", "⚡ 💜 💙 ✨ 🔮") to
+                listOf("Neon Royale", "Electric Violet Luxe", "Cyber Diamond", "Ultraviolet Nights", "Neon Crown City"),
+            Palette("Dark", "🏰", "#0A1128", "#1E3A8A", "#111827", "#FDE68A", "#F59E0B", "🏰 👑 ⭐ ✨ 💎") to
+                listOf("Royal Navy Gold", "Palace Midnight", "Kingdom Velvet", "Majestic Indigo", "Crown Jewel Navy"),
+            Palette("Aesthetic", "🪻", "#F5F3FF", "#C4B5FD", "#FFFFFF", "#5B21B6", "#A78BFA", "🪻 🤍 ✨ 🌸 💎") to
+                listOf("Lavender Opulence", "Pastel Pearl Dream", "Lilac Diamond Mist", "Silk Lavender Luxe", "Porcelain Violet"),
+            Palette("Christmas", "🎄", "#052E16", "#991B1B", "#14532D", "#FEF3C7", "#F59E0B", "🎄 👑 ⭐ 🔔 ✨") to
+                listOf("Christmas Royale", "Golden Pine Luxe", "Velvet Santa Night", "Emerald Christmas Gold", "Royal Winter Festival"),
+            Palette("Halloween", "🎃", "#0D0208", "#7C2D12", "#1F2937", "#FFEDD5", "#A855F7", "🎃 🦇 🌙 👑 ✨") to
+                listOf("Halloween Royale", "Midnight Pumpkin Luxe", "Gothic Velvet Night", "Phantom Gold Moon", "Royal Haunted Castle"),
+            Palette("Ocean", "🐚", "#042F2E", "#0F766E", "#134E4A", "#CCFBF1", "#2DD4BF", "🐚 💎 🌊 ✨ ⭐") to
+                listOf("Ocean Jewel", "Turquoise Royale", "Pearl Lagoon Luxe", "Aquamarine Palace", "Deep Sea Diamond"),
+            Palette("Sunset", "🌅", "#2A0A12", "#DB2777", "#500724", "#FDE68A", "#FB923C", "🌅 💎 ✨ 🌴 ⭐") to
+                listOf("Sunset Opulence", "Coral Gold Dusk", "Amber Royale Sky", "Twilight Diamond", "Golden Hour Luxe")
+        )
+        val premiumFonts = listOf(
+            "Playfair Display", "Lobster", "Monoton", "Bungee", "Sacramento",
+            "Alfa Slab One", "Pacifico", "Orbitron", "Dancing Script",
+            "Titan One", "Rakkas", "Audiowide", "Courgette", "Righteous"
+        )
+        val keyStyles = listOf("Glossy", "Dark", "Translucent", "Outline", "Glossy")
+        val out = ArrayList<ThemeItem>()
+        var index = 0
+        // Round-robin across families: neighbours always differ in colour
+        // family, font (stride 5), gradient direction and key look.
+        for (round in 0 until 5) {
+            for ((palette, names) in families) {
+                val keyStyle = keyStyles[(index + round) % keyStyles.size]
+                val keyColor = when (keyStyle) {
+                    "Dark" -> blendHex(palette.keyColor, "#09090B", 0.65f)
+                    "Translucent" -> blendHex(palette.keyColor, palette.accent, 0.30f)
+                    else -> palette.keyColor
+                }
+                val keyText = if (keyStyle == "Dark") "#FFFFFF" else palette.keyText
+                val swap = round % 2 == 1
+                out.add(
+                    ThemeItem(
+                        name = names[round],
+                        category = palette.category,
+                        emoji = palette.emoji,
+                        bgStart = if (swap) palette.bgEnd else palette.bgStart,
+                        bgEnd = if (swap) palette.bgStart else palette.bgEnd,
+                        keyColor = keyColor,
+                        keyTextColor = keyText,
+                        premium = true,
+                        accent = palette.accent,
+                        decorations = palette.decorations,
+                        font = premiumFonts[(index * 5 + round) % premiumFonts.size],
                         gradientDir = index % 4,
                         keyStyle = keyStyle
                     )

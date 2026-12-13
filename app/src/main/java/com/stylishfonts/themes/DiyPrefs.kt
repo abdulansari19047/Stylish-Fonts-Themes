@@ -20,6 +20,8 @@ object DiyPrefs {
     const val BG_TYPE = "diy_bg_type"
     const val BG_COLORS = "diy_bg_colors" // "start,end,accent" hex
     const val BG_PHOTO = "diy_bg_photo" // file name inside filesDir
+    const val BG_DECO = "diy_bg_deco" // scene decorations (v5 scenic backgrounds)
+    const val BG_NAME = "diy_bg_name" // selected scenic background name
     const val BG_BRIGHTNESS = "diy_bg_brightness" // 0..100, 50 neutral
     const val KB_BRIGHTNESS = "diy_kb_brightness" // 0..100, 50 neutral
     const val TEXT_COLOR = "diy_text_color" // "" = theme colour
@@ -102,17 +104,165 @@ object DiyPrefs {
     val keyShapes: List<String> =
         listOf("Glossy", "Rounded", "Square", "Pill", "Outline", "Flat")
 
+    // v5: 70 typing effects (None + 69 emoji stickers, reference-style grid).
+    // Emoji chosen to render on Android 12 (no Unicode 14+ glyphs).
     val effects: List<Pair<String, String>> = listOf(
-        "None" to "🚫", "Hearts" to "💗", "Stars" to "⭐",
-        "Sparkles" to "✨", "Bubbles" to "🫧", "Flowers" to "🌸"
+        "None" to "🚫",
+        "Hearts" to "💗",
+        "Pink Heart" to "💖",
+        "Purple Heart" to "💜",
+        "Blue Heart" to "💙",
+        "Green Heart" to "💚",
+        "Yellow Heart" to "💛",
+        "Orange Heart" to "🧡",
+        "Red Heart" to "❤️",
+        "Two Hearts" to "💕",
+        "Revolving Hearts" to "💞",
+        "Stars" to "⭐",
+        "Glowing Star" to "🌟",
+        "Sparkles" to "✨",
+        "Dizzy Star" to "💫",
+        "Fire" to "🔥",
+        "Flowers" to "🌸",
+        "Hibiscus" to "🌺",
+        "Sunflower" to "🌻",
+        "Rose" to "🌹",
+        "Tulip" to "🌷",
+        "Butterfly" to "🦋",
+        "Bee" to "🐝",
+        "Rainbow" to "🌈",
+        "Sun" to "☀️",
+        "Moon" to "🌙",
+        "Snow" to "❄️",
+        "Water Drop" to "💧",
+        "Party" to "🎉",
+        "Confetti" to "🎊",
+        "Balloon" to "🎈",
+        "Gift" to "🎁",
+        "Crown" to "👑",
+        "Diamond" to "💎",
+        "Strawberry" to "🍓",
+        "Cherry" to "🍒",
+        "Peach" to "🍑",
+        "Lemon" to "🍋",
+        "Watermelon" to "🍉",
+        "Grapes" to "🍇",
+        "Cake" to "🍰",
+        "Cupcake" to "🧁",
+        "Donut" to "🍩",
+        "Cookie" to "🍪",
+        "Coffee" to "☕",
+        "Cat" to "🐱",
+        "Dog" to "🐶",
+        "Rabbit" to "🐰",
+        "Fox" to "🦊",
+        "Panda" to "🐼",
+        "Unicorn" to "🦄",
+        "Frog" to "🐸",
+        "Music Note" to "🎵",
+        "Music Notes" to "🎶",
+        "Guitar" to "🎸",
+        "Piano" to "🎹",
+        "Rocket" to "🚀",
+        "Football" to "⚽",
+        "Trophy" to "🏆",
+        "Football Boot" to "👟",
+        "Goal Net" to "🥅",
+        "Gold Medal" to "🥇",
+        "Stadium" to "🏟️",
+        "Game" to "🎮",
+        "Camera" to "📸",
+        "Hundred" to "💯",
+        "Thumbs Up" to "👍",
+        "Pray" to "🙏",
+        "Heart Eyes" to "😍",
+        "Smiling Hearts" to "🥰"
     )
 
     val sounds: List<Pair<String, String>> = listOf(
-        "None" to "🚫", "Click" to "⌨️", "Pop" to "🫧", "Piano" to "🎹",
+        "None" to "🚫", "Click" to "⌨️", "Pop" to "💧", "Piano" to "🎹",
         "Water" to "💧", "Bird" to "🐦", "Camera" to "📷"
     )
 
     val decoEmojis: List<String> = listOf(
         "", "💜", "💗", "⭐", "✨", "🌸", "🦋", "🐱", "🔥", "🌈", "👑", "🎮"
     )
+
+    // ------------------------------------------------ v5 scenic backgrounds
+    // Reference DIY Backgrounds has many image backgrounds in categories.
+    // Ours are original generated scenes: layered gradient + emoji
+    // decorations per category (no copied/IP artwork). 12 categories x 11
+    // = 132 scenes, deterministic colours from each category's base hue.
+    data class BgScene(
+        val name: String,
+        val category: String,
+        val colors: Triple<String, String, String>,
+        val decorations: String
+    )
+
+    private data class SceneCat(
+        val name: String,
+        val hue: Float,
+        val saturation: Float,
+        val value: Float,
+        val decos: List<String>
+    )
+
+    private val sceneCats: List<SceneCat> = listOf(
+        SceneCat("Hot", 330f, 0.55f, 0.98f, listOf("🔥 ✨ 💗", "⭐ 💜 ✨", "💎 🌸 ✨")),
+        SceneCat("Holiday", 150f, 0.5f, 0.9f, listOf("🎄 ⭐ 🔔", "🎁 ❄️ ✨", "🕯️ 🌟 🎀")),
+        SceneCat("Color", 265f, 0.6f, 0.95f, listOf("🌈 ✨ 🎨", "💜 💗 💙", "⭐ 🌈 💫")),
+        SceneCat("Christmas", 355f, 0.65f, 0.85f, listOf("🎄 🎅 ⭐", "❄️ 🔔 🎄", "🎁 🌟 ❄️")),
+        SceneCat("Anime", 300f, 0.45f, 0.98f, listOf("🌸 ✨ 🦋", "💗 🌙 ⭐", "🌸 💜 ✨")),
+        SceneCat("Cute", 340f, 0.4f, 1f, listOf("🐱 💗 🌸", "🐰 🎀 ✨", "🧁 🍓 💗")),
+        SceneCat("Cartoon", 45f, 0.65f, 1f, listOf("🎈 🌈 ⭐", "🍭 🎉 ✨", "🐸 🌻 🎈")),
+        SceneCat("Aesthetic", 35f, 0.3f, 0.97f, listOf("🌿 🤍 ✨", "☕ 🌸 🍂", "🦢 🌙 ✨")),
+        SceneCat("Space", 250f, 0.7f, 0.55f, listOf("🚀 ⭐ 🌙", "🪐 ✨ 💫", "🌌 ⭐ 🚀")),
+        SceneCat("Neon", 285f, 0.85f, 0.7f, listOf("💜 ⚡ ✨", "🌃 💗 ⚡", "✨ 🔮 💜")),
+        SceneCat("Nature", 120f, 0.5f, 0.9f, listOf("🌿 🌸 🦋", "🌻 🐝 ☀️", "🍃 🌈 🌷")),
+        SceneCat("Ocean", 200f, 0.6f, 0.92f, listOf("🌊 🐚 ✨", "🐠 💙 🌊", "🌅 🌊 🐬"))
+    )
+
+    private val sceneVariantNames: List<String> = listOf(
+        "Dream", "Glow", "Sky", "Bloom", "Wave", "Star", "Mist",
+        "Shine", "Cloud", "Magic", "Light"
+    )
+
+    private fun hsvHex(hue: Float, saturation: Float, value: Float): String {
+        val color = Color.HSVToColor(
+            floatArrayOf(
+                ((hue % 360f) + 360f) % 360f,
+                saturation.coerceIn(0f, 1f),
+                value.coerceIn(0f, 1f)
+            )
+        )
+        return String.format("#%06X", 0xFFFFFF and color)
+    }
+
+    val bgCategories: List<String> =
+        listOf("All") + sceneCats.map { it.name }
+
+    val scenicBackgrounds: List<BgScene> = sceneCats.flatMap { cat ->
+        (0 until 11).map { i ->
+            val hueShift = (i - 5) * 9f
+            val lightFirst = i % 3 != 2
+            val start = hsvHex(
+                cat.hue + hueShift,
+                cat.saturation * if (lightFirst) 0.35f else 0.9f,
+                if (lightFirst) 1f else cat.value * 0.75f
+            )
+            val mid = hsvHex(cat.hue + hueShift + 18f, cat.saturation, cat.value)
+            val end = hsvHex(
+                cat.hue + hueShift + 42f,
+                (cat.saturation + 0.15f).coerceAtMost(1f),
+                cat.value * 0.82f
+            )
+            BgScene(
+                name = cat.name + " " + sceneVariantNames[i],
+                category = cat.name,
+                colors = Triple(start, mid, end),
+                decorations = cat.decos[i % cat.decos.size]
+            )
+        }
+    }
 }

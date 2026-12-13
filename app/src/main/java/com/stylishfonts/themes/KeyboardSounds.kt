@@ -1,0 +1,69 @@
+package com.stylishfonts.themes
+
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+
+/**
+ * Single source of truth for keyboard typing sounds, shared by the real
+ * keyboard (KeyboardService) and the DIY Sounds tab preview
+ * (DiyActivity), so tapping a sound option in the app plays exactly the
+ * sound that option will make while typing. Before this, the DIY preview
+ * always played the standard keypress effect, so every option sounded
+ * the same in the app even though typing sounds differed.
+ */
+object KeyboardSounds {
+
+    private var toneGenerator: ToneGenerator? = null
+    private var toneVolume: Int = -1
+
+    /**
+     * Plays [sound] (one of DiyPrefs.sounds names) at [volume] 0..100.
+     * "None" is silent; "Click" is the system keypress effect; the rest
+     * are distinct ToneGenerator tones. Never throws.
+     */
+    fun play(context: Context, sound: String, volume: Int) {
+        try {
+            val vol = volume.coerceIn(0, 100)
+            if (sound == "None" || vol == 0) return
+            if (sound == "Click") {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE)
+                    as? AudioManager
+                if (vol == 50) {
+                    audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+                } else {
+                    audio?.playSoundEffect(
+                        AudioManager.FX_KEYPRESS_STANDARD, vol / 100f
+                    )
+                }
+                return
+            }
+            if (toneGenerator == null || toneVolume != vol) {
+                toneGenerator?.release()
+                toneGenerator = ToneGenerator(AudioManager.STREAM_MUSIC, vol)
+                toneVolume = vol
+            }
+            val tone = when (sound) {
+                "Pop" -> ToneGenerator.TONE_PROP_BEEP
+                "Piano" -> ToneGenerator.TONE_DTMF_5
+                "Water" -> ToneGenerator.TONE_PROP_ACK
+                "Bird" -> ToneGenerator.TONE_CDMA_PIP
+                "Camera" -> ToneGenerator.TONE_PROP_NACK
+                else -> ToneGenerator.TONE_PROP_BEEP
+            }
+            toneGenerator?.startTone(tone, 90)
+        } catch (e: Exception) {
+            // Sound is optional.
+        }
+    }
+
+    fun release() {
+        try {
+            toneGenerator?.release()
+        } catch (e: Exception) {
+            // Already released.
+        }
+        toneGenerator = null
+        toneVolume = -1
+    }
+}

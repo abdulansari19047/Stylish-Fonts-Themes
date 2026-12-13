@@ -471,7 +471,7 @@ class MainActivity : Activity() {
     }
 
 
-    /** Batched theme grid (v4, 330 themes): renders 24 at a time so the
+    /** Batched theme grid (v5, 400 themes): renders 24 at a time so the
      *  tab stays smooth; Load more appends the next batch. */
     private fun updateThemesGrid() {
         val grid = themesGrid ?: return
@@ -1008,7 +1008,14 @@ class MainActivity : Activity() {
             elevation = dp(1).toFloat()
         }
         card.addView(TextView(this).apply {
-            text = styledText
+            // v5: some glyphs render as tofu boxes on the user's phone;
+            // preview those styles in plain letters (Copy still copies
+            // the real styled text).
+            text = if (style.name in TOFU_PREVIEW_STYLES) {
+                currentInput()
+            } else {
+                styledText
+            }
             textSize = 17f
             setTextColor(colorText)
             maxLines = 3
@@ -1290,7 +1297,7 @@ class MainActivity : Activity() {
         keyboardCard.addView(divider())
         keyboardCard.addView(toggleRow(
             "🔢", "Number Row",
-            "Always show numbers on keyboard", "number_row", false
+            "Always show numbers on keyboard", "number_row", true
         ))
         keyboardCard.addView(divider())
         keyboardCard.addView(toggleRow(
@@ -1320,7 +1327,7 @@ class MainActivity : Activity() {
         ) { showPrivacyDialog() })
         helpCard.addView(divider())
         helpCard.addView(settingRow(
-            "ℹ️", "App version", "1.3 (Phase 1 v4)"
+            "ℹ️", "App version", "1.4 (Phase 1 v5)"
         ) { })
         contentLayout.addView(helpCard)
     }
@@ -1428,6 +1435,12 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------ Dialogs
+
+    private val TOFU_PREVIEW_STYLES = setOf(
+        "Flag Letters", "Squared", "Dark Squared", "Dark Bubble",
+        "Enclosing Circle", "Enclosing Square", "Keycap Style",
+        "Hearts Above", "Sparkle Above"
+    )
 
     private fun showPremiumDialog() {
         AlertDialog.Builder(this)
