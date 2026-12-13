@@ -408,9 +408,14 @@ class DiyActivity : Activity() {
                     )
                 }
             }
-            else -> box.background = themeGradient(theme)
+            // v9 Fancy: plush image is the theme background; any DIY
+            // background the user picks above still wins over it.
+            else -> box.background = PlushImages.drawable(
+                this, theme.imageAsset, dp(16).toFloat(), bgBrightness
+            ) ?: themeGradient(theme)
         }
-        box.addView(TextView(this).apply {
+        val plushImageBg = bgType == "theme" && theme.imageAsset.isNotEmpty()
+        if (!plushImageBg) box.addView(TextView(this).apply {
             text = if (bgType == "scene" && bgDeco.isNotEmpty()) {
                 bgDeco
             } else {
@@ -452,8 +457,8 @@ class DiyActivity : Activity() {
         bottom.addView(previewKey("⌫", theme, 1.5f))
         box.addView(bottom)
         previewBox.addView(box)
-        // v8 plush mascot at the preview corner, like the reference.
-        if (theme.mascot.isNotEmpty()) {
+        // Mascot emoji only for non-image themes (v9 image has it).
+        if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             previewBox.addView(TextView(this).apply {
                 text = theme.mascot
                 textSize = 36f
@@ -519,7 +524,7 @@ class DiyActivity : Activity() {
                 kbBrightness
             )
         } else {
-            val themeKey = if (plushLook && keyIndex % 2 == 1 &&
+            val themeKey = if (plushLook && keyIndex % 3 == 1 &&
                 theme.altKeyColor.isNotEmpty()
             ) {
                 theme.altKeyColor
@@ -558,7 +563,7 @@ class DiyActivity : Activity() {
             else -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    DiyPrefs.blend(baseKey, Color.WHITE, if (plushLook || numberPlush) 0.65f else 0.55f),
+                    DiyPrefs.blend(baseKey, Color.WHITE, if (plushLook || numberPlush) 0.35f else 0.55f),
                     baseKey
                 )
             ).apply {
@@ -578,12 +583,10 @@ class DiyActivity : Activity() {
             }
         }
         val height = (30 * kbHeight / 100).coerceIn(20, 44)
-        val showDeco = plushLook && !accentRow && label.length == 1 &&
-            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
+        // v9: letter only in keys (decoration clipped letters in v8).
         return TextView(this).apply {
-            text = if (showDeco) label + "\n" + theme.keyDeco else label
-            textSize = (if (label.length > 3) 11f else 14f) *
-                fontSize / 100f * if (showDeco) 0.8f else 1f
+            text = label
+            textSize = (if (label.length > 3) 11f else 14f) * fontSize / 100f
             setLineSpacing(0f, 0.85f)
             gravity = Gravity.CENTER
             typeface = typefaceFor(fontName)

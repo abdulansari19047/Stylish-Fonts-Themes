@@ -191,6 +191,8 @@ class KeyboardService : InputMethodService() {
         // Theme / scenic-background decoration strip.
         val stripDeco = if (bgType == "scene") {
             prefs.getString(DiyPrefs.BG_DECO, "") ?: ""
+        } else if (bgType == "theme" && theme.imageAsset.isNotEmpty()) {
+            "" // plush image already carries decorations + mascot
         } else {
             theme.decorations
         }
@@ -416,8 +418,8 @@ class KeyboardService : InputMethodService() {
         root.addView(bottom)
         val frame = FrameLayout(this)
         frame.addView(root)
-        // v8 plush mascot at the bottom corner, like the reference.
-        if (theme.mascot.isNotEmpty()) {
+        // Mascot emoji only for non-image themes (v9 image has it).
+        if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
                 text = theme.mascot
                 textSize = 40f
@@ -507,6 +509,9 @@ class KeyboardService : InputMethodService() {
                 }
             }
         }
+        // v9 Fancy: plush image background (DIY picks above still win).
+        PlushImages.drawable(this, theme.imageAsset, 0f, bgBrightness)
+            ?.let { return it }
         return GradientDrawable(
             orientation,
             intArrayOf(
@@ -572,7 +577,7 @@ class KeyboardService : InputMethodService() {
             // v8 plush: alternating key colours unless the user set
             // their own DIY key colour.
             val themeKey = if (theme.keyStyle == "Plush" &&
-                keyIndex % 2 == 1 && theme.altKeyColor.isNotEmpty()
+                keyIndex % 3 == 1 && theme.altKeyColor.isNotEmpty()
             ) {
                 theme.altKeyColor
             } else {
@@ -638,7 +643,7 @@ class KeyboardService : InputMethodService() {
                 // stitch border in the theme accent colour.
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
-                    blend(keyColor, Color.WHITE, 0.65f),
+                    blend(keyColor, Color.WHITE, 0.35f),
                     if (highlighted) {
                         blend(keyColor, Color.parseColor(theme.accent), 0.45f)
                     } else {
@@ -677,12 +682,10 @@ class KeyboardService : InputMethodService() {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
             addState(intArrayOf(), normal)
         }
-        val showDeco = plushLook && !accentRow && label.length == 1 &&
-            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
+        // v9: letter only in keys, big and fully visible on cream.
         return TextView(this).apply {
-            text = if (showDeco) label + "\n" + theme.keyDeco else label
-            textSize = (if (label.length > 3) 14f else 19f) *
-                diyFontScale * if (showDeco) 0.78f else 1f
+            text = label
+            textSize = (if (label.length > 3) 14f else 19f) * diyFontScale
             setLineSpacing(0f, 0.85f)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -1011,6 +1014,15 @@ class KeyboardService : InputMethodService() {
                 )
             )
             setPadding(dp(8), dp(2), dp(8), dp(2))
+            // v9: cream pill behind copied text on plush image themes
+            // so it stays readable on dark backgrounds too.
+            if (theme.imageAsset.isNotEmpty()) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(15).toFloat()
+                    setColor(Color.parseColor("#F2FFF8EE"))
+                }
+            }
             isClickable = true
             layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
                 setMargins(dp(1), dp(1), dp(1), dp(1))

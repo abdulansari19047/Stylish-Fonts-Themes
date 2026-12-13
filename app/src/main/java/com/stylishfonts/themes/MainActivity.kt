@@ -641,14 +641,19 @@ class MainActivity : Activity() {
             cornerRadius = dp(if (theme.keyStyle == "Plush") 22 else 16).toFloat()
         }
 
+        val plushImage = theme.imageAsset.isNotEmpty()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bg
-            setPadding(dp(6), dp(4), dp(6), dp(6))
+            // v9 Fancy: real plush image background (fallback gradient).
+            background = PlushImages.drawable(
+                this@MainActivity, theme.imageAsset, dp(22).toFloat()
+            ) ?: bg
+            setPadding(dp(8), dp(6), dp(8), dp(8))
             elevation = dp(2).toFloat()
         }
-        // Decoration strip on top (theme emoji art).
-        box.addView(TextView(this).apply {
+        // Decoration strip on top (theme emoji art). Skipped for plush
+        // image themes — the image already carries the decorations.
+        if (!plushImage) box.addView(TextView(this).apply {
             text = theme.decorations
             textSize = keyTextSize + 3f
             gravity = Gravity.CENTER
@@ -707,8 +712,9 @@ class MainActivity : Activity() {
             Gravity.BOTTOM or Gravity.START,
             Gravity.BOTTOM or Gravity.END
         )
-        // v8 plush mascot at the bottom corner, like the reference.
-        if (theme.mascot.isNotEmpty()) {
+        // Mascot emoji only for non-image themes; v9 plush images
+        // already have the mascot peeking from the corner.
+        if (!plushImage && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
                 text = theme.mascot
                 textSize = keyTextSize + 15f
@@ -722,7 +728,7 @@ class MainActivity : Activity() {
             })
         }
         for ((index, cornerGravity) in gravities.withIndex()) {
-            if (decoItems.isEmpty()) break
+            if (plushImage || decoItems.isEmpty()) break
             frame.addView(TextView(this).apply {
                 text = decoItems[index % decoItems.size]
                 textSize = keyTextSize + 5f
@@ -753,8 +759,8 @@ class MainActivity : Activity() {
         val plush = theme.keyStyle == "Plush"
         val keyColor = if (accentRow) {
             Color.parseColor(Themes.numberRowColorHex(theme))
-        } else if (plush && keyIndex % 2 == 1 && theme.altKeyColor.isNotEmpty()) {
-            // v8 plush: alternating key colours, like the reference.
+        } else if (plush && keyIndex % 3 == 1 && theme.altKeyColor.isNotEmpty()) {
+            // v9 plush: cream keys with alternating pastel accent keys.
             Color.parseColor(theme.altKeyColor)
         } else {
             Color.parseColor(theme.keyColor)
@@ -787,7 +793,7 @@ class MainActivity : Activity() {
                 // Puffy felt key: soft light top, big radius, dashed
                 // stitch border in the theme accent colour.
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(blend(keyColor, Color.WHITE, 0.65f), keyColor)
+                intArrayOf(blend(keyColor, Color.WHITE, 0.35f), keyColor)
             ).apply {
                 cornerRadius = dp(13).toFloat()
                 setStroke(
@@ -803,11 +809,11 @@ class MainActivity : Activity() {
                 setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
             }
         }
-        val showDeco = plush && !accentRow && label.length == 1 &&
-            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
+        // v9: no tiny decoration inside preview keys — it clipped
+        // letters to "W.."/"S.." in the v8 grid. Letter only, full.
         return TextView(this).apply {
-            text = if (showDeco) label + "\n" + theme.keyDeco else label
-            this.textSize = if (showDeco) textSize * 0.82f else textSize
+            text = label
+            this.textSize = textSize
             setLineSpacing(0f, 0.85f)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -821,8 +827,8 @@ class MainActivity : Activity() {
             )
             background = gloss
             maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            elevation = dp(1).toFloat()
+            ellipsize = null
+            elevation = dp(2).toFloat()
             layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
                 setMargins(dp(1), dp(1), dp(1), dp(1))
             }
