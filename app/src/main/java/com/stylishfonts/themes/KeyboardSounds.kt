@@ -45,7 +45,7 @@ object KeyboardSounds {
             }
             // v8: 35 sounds, each its own tone + length so every
             // option is audibly different in preview and typing.
-            val (tone, durationMs) = when (sound) {
+            val toneAndDuration: Pair<Int, Int> = when (sound) {
                 "Pop" -> ToneGenerator.TONE_PROP_BEEP to 70
                 "Piano" -> ToneGenerator.TONE_DTMF_5 to 140
                 "Water" -> ToneGenerator.TONE_PROP_ACK to 110
@@ -64,10 +64,10 @@ object KeyboardSounds {
                 "Clock" -> ToneGenerator.TONE_PROP_BEEP2 to 60
                 "Coins" -> ToneGenerator.TONE_DTMF_6 to 130
                 "Magic" -> ToneGenerator.TONE_CDMA_ALERT_AUTOREDIAL_LITE to 240
-                "Sparkle" -> ToneGenerator.TONE_CDMA_HIGH_S to 140
+                "Sparkle" -> ToneGenerator.TONE_CDMA_HIGH_SLS to 140
                 "Laser" -> ToneGenerator.TONE_CDMA_HIGH_SS to 120
-                "Robot" -> ToneGenerator.TONE_CDMA_LOW_S to 130
-                "Retro" -> ToneGenerator.TONE_CDMA_MED_S to 110
+                "Robot" -> ToneGenerator.TONE_CDMA_LOW_SLS to 130
+                "Retro" -> ToneGenerator.TONE_CDMA_MED_SLS to 110
                 "Arcade" -> ToneGenerator.TONE_CDMA_HIGH_SSL to 150
                 "Typewriter" -> ToneGenerator.TONE_CDMA_ABBR_ALERT to 70
                 "Soft Tap" -> ToneGenerator.TONE_CDMA_LOW_SSL to 80
@@ -81,7 +81,7 @@ object KeyboardSounds {
                 "Violin" -> ToneGenerator.TONE_CDMA_NETWORK_USA_RINGBACK to 260
                 else -> ToneGenerator.TONE_PROP_BEEP to 90
             }
-            toneGenerator?.startTone(tone, durationMs)
+            toneGenerator?.startTone(toneAndDuration.first, toneAndDuration.second)
         } catch (e: Exception) {
             // Sound is optional.
         }
