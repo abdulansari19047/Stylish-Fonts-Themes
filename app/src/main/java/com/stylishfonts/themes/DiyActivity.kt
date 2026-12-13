@@ -41,6 +41,9 @@ class DiyActivity : Activity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var previewBox: FrameLayout
+    private lateinit var testTextView: TextView
+    private var testText: String = ""
+    private var testShifted: Boolean = false
     private lateinit var tabContent: LinearLayout
     private lateinit var tabRow: LinearLayout
     private var currentTab: String = "Backgrounds"
@@ -145,6 +148,43 @@ class DiyActivity : Activity() {
             setOnClickListener { save() }
         })
         root.addView(bar)
+
+        // Type-test bar: tap preview keys below to type here and
+        // immediately hear/see the chosen sound, effect and font.
+        val testBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg(colorCard, 16, strokeColor = colorLavender)
+            setPadding(dp(12), dp(6), dp(6), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(14), dp(10), dp(14), 0) }
+        }
+        testTextView = TextView(this).apply {
+            text = "Tap keys below to test typing…"
+            textSize = 16f
+            setTextColor(colorMuted)
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.START
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        }
+        testBar.addView(testTextView)
+        testBar.addView(TextView(this).apply {
+            text = "✕"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorAccent)
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnClickListener {
+                testText = ""
+                refreshTestBar()
+            }
+        })
+        root.addView(testBar)
 
         // Live preview.
         previewBox = FrameLayout(this).apply {
@@ -354,7 +394,84 @@ class DiyActivity : Activity() {
     private fun theme(): ThemeItem =
         Themes.byName(prefs.getString("selected_theme", null))
 
+    private fun refreshTestBar() {
+        if (!::testTextView.isInitialized) return
+        if (testText.isEmpty()) {
+            testTextView.text = "Tap keys below to test typing…"
+            testTextView.setTextColor(colorMuted)
+            testTextView.typeface = Typeface.DEFAULT
+        } else {
+            testTextView.text = testText
+            testTextView.setTextColor(colorText)
+            testTextView.typeface = typefaceFor(fontName)
+        }
+        testTextView.textSize = 17f * fontSize / 100f
+    }
+
+    private fun spawnTestEffect() {
+        val emoji = DiyPrefs.effects
+            .firstOrNull { it.first == effect }?.second ?: return
+        if (effect == "None") return
+        repeat(effectAmount.coerceIn(1, 5)) { index ->
+            val particle = TextView(this).apply {
+                text = emoji
+                textSize = 20f * effectSize / 100f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    setMargins(index * dp(18), 0, 0, dp(36))
+                }
+            }
+            previewBox.addView(particle)
+            val drift = (index - 2) * dp(22).toFloat()
+            particle.animate()
+                .translationY(-dp(110).toFloat())
+                .translationX(
+                    if (effectStyle == "Side Slide") drift * 2 else drift
+                )
+                .rotation(if (effectStyle == "Spin Round") 360f else 0f)
+                .alpha(0f)
+                .setDuration(900)
+                .withEndAction { previewBox.removeView(particle) }
+                .start()
+        }
+    }
+
+    private fun onPreviewKeyTap(label: String) {
+        val functionKey = label in listOf(
+            "⇧", "⌫", "⏎", "123", "Aa", "✕", "✦", "😊"
+        ) || label.contains("space")
+        KeyboardSounds.play(
+            this, if (functionKey) soundFunc else soundChar, volume
+        )
+        when {
+            label == "⇧" -> {
+                testShifted = !testShifted
+                refreshPreview()
+                return
+            }
+            label == "⌫" -> testText = testText.dropLast(1)
+            label == "⏎" -> testText += "\n"
+            label == "✕" -> testText = ""
+            label.contains("space") -> testText += " "
+            label.length == 1 && label[0].isLetter() -> {
+                testText += if (testShifted) label.uppercase()
+                else label.lowercase()
+                if (testShifted) testShifted = false
+            }
+            label.length == 1 && label[0].isDigit() -> testText += label
+            label == "😊" -> testText += "😊"
+            else -> return
+        }
+        if (testText.length > 120) testText = testText.takeLast(120)
+        refreshTestBar()
+        spawnTestEffect()
+    }
+
     private fun refreshPreview() {
+        refreshTestBar()
         previewBox.removeAllViews()
         val theme = theme()
         val fancyTheme = theme.imageAsset.isNotEmpty() && bgType == "theme"
@@ -447,7 +564,7 @@ class DiyActivity : Activity() {
             }
             strip.addView(previewKey("Aa", theme, 1f))
             strip.addView(previewKey("✕", theme, 1f))
-            strip.addView(previewKey(theme.decorations, theme, 4f))
+            strip.addView(previewKey("🌸 ✨ 🌼 ✨ 🌸", theme, 4f))
             strip.addView(previewKey("✦", theme, 1f))
             box.addView(strip)
         }
@@ -488,8 +605,11 @@ class DiyActivity : Activity() {
         }
         bottom.addView(previewKey("123", theme, 1.5f))
         if (plushImageBg) {
-            bottom.addView(previewKey("😊", theme, 1f))
-            bottom.addView(previewKey("space", theme, 4f))
+            val deco = decoEmoji.ifEmpty { theme.emoji }
+            bottom.addView(previewKey(
+                if (decoEmoji.isEmpty()) "😊" else decoEmoji, theme, 1f
+            ))
+            bottom.addView(previewKey(deco + "  space  " + deco, theme, 4f))
             bottom.addView(previewKey(".", theme, 1f))
             bottom.addView(previewKey("⏎", theme, 1.5f))
         } else {
@@ -603,7 +723,20 @@ class DiyActivity : Activity() {
         // and colours are identical for every style (blend factor
         // comes from the theme's own look, not the selected shape),
         // so Rounded/Square/Pill/Outline/Flat never recolour keys.
-        val bg = GradientDrawable(
+        val bg = if (effectiveShape == "Outline") {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), baseKey)
+            }
+        } else if (effectiveShape == "Flat") {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setColor(baseKey)
+            }
+        } else GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
                 DiyPrefs.blend(
@@ -622,7 +755,6 @@ class DiyActivity : Activity() {
                     ),
                     dp(4).toFloat(), dp(3).toFloat()
                 )
-                "Outline" -> setStroke(dp(2), baseKey)
                 else -> setStroke(
                     dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f)
                 )
@@ -636,9 +768,11 @@ class DiyActivity : Activity() {
             textSize = (if (label.length > 3) 11f else 14f) * fontSize / 100f
             setLineSpacing(0f, 0.85f)
             gravity = Gravity.CENTER
-            typeface = typefaceFor(if (theme.imageAsset.isNotEmpty()) "Fredoka" else fontName) // v14
+            typeface = typefaceFor(fontName)
             setTextColor(
-                if (fancyRed) {
+                if (textColor.isNotEmpty()) {
+                    DiyPrefs.parseColorOr(textColor, Color.WHITE)
+                } else if (fancyRed) {
                     Color.WHITE
                 } else if (accentRow) {
                     if (numberColor.isEmpty()) {
@@ -658,6 +792,8 @@ class DiyActivity : Activity() {
                 }
             )
             background = bg
+            isClickable = true
+            setOnClickListener { onPreviewKeyTap(label) }
             maxLines = 2
             includeFontPadding = false
             layoutParams = LinearLayout.LayoutParams(0, dp(height), weight).apply {

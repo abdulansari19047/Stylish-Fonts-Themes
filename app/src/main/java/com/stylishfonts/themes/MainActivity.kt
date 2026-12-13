@@ -707,7 +707,7 @@ class MainActivity : Activity() {
             includeFontPadding = false
             setPadding(0, 0, 0, dp(2))
         })
-        val keyTypeface = typefaceFor(if (theme.imageAsset.isNotEmpty()) "Fredoka" else theme.font) // v14
+        val keyTypeface = typefaceFor(theme.font)
         // Number row 1-0 on top, this theme's own colour (v6) — the
         // same colour the real keyboard uses for this theme.
         val numRow = LinearLayout(this).apply {

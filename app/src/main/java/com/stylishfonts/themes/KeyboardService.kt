@@ -109,9 +109,9 @@ class KeyboardService : InputMethodService() {
             theme.font
         }
         val fancyTheme = theme.imageAsset.isNotEmpty()
-        // v14: Fancy card shows bold uppercase letters; decorative
-        // script theme fonts made labels look lowercase/unreadable.
-        val keyTypeface = typefaceFor(if (fancyTheme) "Fredoka" else fontName)
+        // Fancy themes themselves use Fredoka. DIY may change fontName;
+        // never force Fredoka here or that DIY choice would be ignored.
+        val keyTypeface = typefaceFor(fontName)
         val language = prefs.getString("language", "English") ?: "English"
         val numberRow = prefs.getBoolean("number_row", true) // v5: always on by default
         diyFontScale = if (diyMatchesTheme) {
@@ -727,7 +727,26 @@ class KeyboardService : InputMethodService() {
         // from the theme's own look), so choosing Rounded/Square/
         // Pill/Outline/Flat/Glossy/Plush never recolours keys,
         // letters, number row or red accent keys.
-        val normal: GradientDrawable = GradientDrawable(
+        val normal: GradientDrawable = if (look == "Outline") {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(radiusDp).toFloat()
+                setColor(Color.TRANSPARENT)
+                setStroke(dp(2), keyColor)
+            }
+        } else if (look == "Flat") {
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(radiusDp).toFloat()
+                setColor(
+                    if (highlighted) {
+                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
+                    } else {
+                        keyColor
+                    }
+                )
+            }
+        } else GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
                 blend(
@@ -748,7 +767,6 @@ class KeyboardService : InputMethodService() {
                     blend(Color.parseColor(theme.accent), Color.WHITE, 0.25f),
                     dp(5).toFloat(), dp(4).toFloat()
                 )
-                "Outline" -> setStroke(dp(2), keyColor)
                 else -> setStroke(
                     dp(1), blend(keyColor, Color.BLACK, 0.18f)
                 )
@@ -773,7 +791,9 @@ class KeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (fancyRed) {
+                if (diyTextColor.isNotEmpty() && textColorOverride == null) {
+                    DiyPrefs.parseColorOr(diyTextColor, Color.WHITE)
+                } else if (fancyRed) {
                     Color.WHITE
                 } else if (textColorOverride != null) {
                     textColorOverride
@@ -1091,13 +1111,19 @@ class KeyboardService : InputMethodService() {
         }
         val clipText = if (rawClip == clearedText) "" else rawClip
         bar.addView(TextView(this).apply {
+            // v16: copied text only when something is copied; after
+            // paste or ✕ delete, a flower decoration shows instead.
             text = if (clipText.isEmpty()) {
-                "Copy something — it will show here"
+                "🌸 ✨ 🌼 ✨ 🌸"
             } else {
                 clipText.replace("\n", " ")
             }
-            textSize = 13f
-            gravity = Gravity.CENTER_VERTICAL
+            textSize = if (clipText.isEmpty()) 15f else 13f
+            gravity = if (clipText.isEmpty()) {
+                Gravity.CENTER
+            } else {
+                Gravity.CENTER_VERTICAL
+            }
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(
@@ -1121,7 +1147,15 @@ class KeyboardService : InputMethodService() {
             }
             setOnClickListener {
                 playClickIfEnabled(functionKey = true)
-                if (clipText.isNotEmpty()) commit(clipText)
+                if (clipText.isNotEmpty()) {
+                    commit(clipText)
+                    // Pasted: hide it and show the flower decoration
+                    // until something new is copied.
+                    prefs.edit()
+                        .putString("clip_cleared_text", clipText)
+                        .apply()
+                    setInputView(buildKeyboard())
+                }
             }
         })
         bar.addView(toolbarButton(
