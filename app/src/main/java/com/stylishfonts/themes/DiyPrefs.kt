@@ -3,6 +3,8 @@ package com.stylishfonts.themes
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * DIY Keyboard settings (v4), shared by DiyActivity (writer, on Save)
@@ -44,6 +46,7 @@ object DiyPrefs {
     const val THEME_NAME = "diy_theme_name" // theme these DIY visuals belong to
     const val BASE_THEME_ID = "diy_base_theme_id" // v12: theme DIY starts from
     const val FONT_NAME = "diy_font_name" // v12: DIY font for base theme
+    const val MY_KEYBOARDS = "my_keyboards_presets" // v17 saved DIY presets
 
     /**
      * Applying a theme starts from that exact theme. Clear every saved
@@ -72,6 +75,67 @@ object DiyPrefs {
         .putString(NUMBER_COLOR, "")
         .putString(NUMBER_STYLE, "Theme")
         .putString(UNICODE_STYLE, "")
+
+    /** Saved DIY keyboards ("My Keyboards" folder, v17). */
+    fun myKeyboards(prefs: SharedPreferences): JSONArray = try {
+        JSONArray(prefs.getString(MY_KEYBOARDS, "[]") ?: "[]")
+    } catch (e: Exception) {
+        JSONArray()
+    }
+
+    fun saveMyKeyboard(prefs: SharedPreferences, preset: JSONObject) {
+        val all = myKeyboards(prefs)
+        all.put(preset)
+        prefs.edit().putString(MY_KEYBOARDS, all.toString()).apply()
+    }
+
+    fun deleteMyKeyboard(prefs: SharedPreferences, index: Int) {
+        val all = myKeyboards(prefs)
+        if (index < 0 || index >= all.length()) return
+        val kept = JSONArray()
+        for (i in 0 until all.length()) {
+            if (i != index) kept.put(all.getJSONObject(i))
+        }
+        prefs.edit().putString(MY_KEYBOARDS, kept.toString()).apply()
+    }
+
+    /** Write a saved preset back as the live keyboard, exactly. */
+    fun applyMyKeyboard(
+        editor: SharedPreferences.Editor,
+        preset: JSONObject
+    ): SharedPreferences.Editor {
+        val themeName = preset.optString("theme")
+        return editor
+            .putString("selected_theme", themeName)
+            .putString("selected_keyboard_font", preset.optString("font"))
+            .putString(THEME_NAME, themeName)
+            .putString(BASE_THEME_ID, themeName)
+            .putString(FONT_NAME, preset.optString("font"))
+            .putString(BG_TYPE, preset.optString("bgType", "theme"))
+            .putString(BG_COLORS, preset.optString("bgColors"))
+            .putString(BG_DECO, preset.optString("bgDeco"))
+            .putString(BG_NAME, preset.optString("bgName"))
+            .putString(BG_PHOTO, PHOTO_FILE)
+            .putInt(BG_BRIGHTNESS, preset.optInt("bgBrightness", 50))
+            .putInt(KB_BRIGHTNESS, preset.optInt("kbBrightness", 50))
+            .putString(TEXT_COLOR, preset.optString("textColor"))
+            .putString(KEY_COLOR, preset.optString("keyColor"))
+            .putInt(FONT_SIZE, preset.optInt("fontSize", 100))
+            .putInt(KB_HEIGHT, preset.optInt("kbHeight", 100))
+            .putString(KEY_SHAPE, preset.optString("keyShape", "Theme"))
+            .putString(DECO_EMOJI, preset.optString("decoEmoji"))
+            .putString(EFFECT, preset.optString("effect", "None"))
+            .putInt(EFFECT_SIZE, preset.optInt("effectSize", 100))
+            .putString(EFFECT_STYLE, preset.optString("effectStyle", "Fly Up"))
+            .putInt(EFFECT_AMOUNT, preset.optInt("effectAmount", 1))
+            .putString(NUMBER_COLOR, preset.optString("numberColor"))
+            .putString(NUMBER_STYLE, preset.optString("numberStyle", "Theme"))
+            .putString(SOUND, preset.optString("soundChar", "Click"))
+            .putString(SOUND_CHAR, preset.optString("soundChar", "Click"))
+            .putString(SOUND_FUNC, preset.optString("soundFunc", "Click"))
+            .putInt(VOLUME, preset.optInt("volume", 50))
+            .putString(UNICODE_STYLE, preset.optString("unicodeStyle"))
+    }
 
     const val PHOTO_FILE = "diy_background_photo.jpg"
 

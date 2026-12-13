@@ -40,6 +40,8 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
 
 /**
  * Stylish Fonts & Themes — Phase 1 v4.
@@ -1387,6 +1389,24 @@ class MainActivity : Activity() {
         })
         contentLayout.addView(selectedCard)
 
+        // v17: My Keyboards folder — saved DIY keyboards, one-tap apply.
+        val myKeyboards = DiyPrefs.myKeyboards(prefs)
+        contentLayout.addView(
+            sectionTitle("📁 My Keyboards (${myKeyboards.length()})")
+        )
+        if (myKeyboards.length() == 0) {
+            contentLayout.addView(emptyText(
+                "No saved keyboards yet. Make your perfect keyboard in " +
+                    "DIY, tap \"Save to My Keyboards\", and it will stay " +
+                    "here forever — tap it any time to apply instantly."
+            ))
+        } else {
+            for (index in 0 until myKeyboards.length()) {
+                val preset = myKeyboards.optJSONObject(index) ?: continue
+                contentLayout.addView(myKeyboardCard(preset, index))
+            }
+        }
+
         // Favourite themes
         val favThemes = Themes.allThemes.filter { isFavouriteTheme(it.name) }
         if (favThemes.isNotEmpty()) {
@@ -1414,6 +1434,84 @@ class MainActivity : Activity() {
         }
         contentLayout.addView(templatesLayout)
         updateTemplates()
+    }
+
+    private fun myKeyboardCard(preset: JSONObject, index: Int): View {
+        val baseTheme = Themes.byName(preset.optString("theme"))
+        val card = cardLayout()
+        card.addView(
+            keyboardPreview(baseTheme, keyTextSize = 11f, keyHeightDp = 30)
+        )
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        row.addView(TextView(this).apply {
+            text = "⌨️ " + preset.optString("name", "My Keyboard") +
+                "\n" + baseTheme.name + " • " + preset.optString("font")
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorText)
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
+        })
+        row.addView(miniButton("Apply", primary = true) {
+            applyMyKeyboard(preset)
+        })
+        row.addView(miniButton("Delete", primary = false) {
+            AlertDialog.Builder(this)
+                .setTitle("Delete saved keyboard?")
+                .setMessage(
+                    "\"" + preset.optString("name", "My Keyboard") +
+                        "\" will be removed from My Keyboards."
+                )
+                .setPositiveButton("Delete") { _, _ ->
+                    val photo = preset.optString("photoFile")
+                    if (photo.isNotEmpty()) {
+                        try {
+                            File(filesDir, photo).delete()
+                        } catch (e: Exception) {
+                            // Preset removal below is what matters.
+                        }
+                    }
+                    DiyPrefs.deleteMyKeyboard(prefs, index)
+                    refreshContent()
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        })
+        card.addView(row)
+        card.setOnClickListener { applyMyKeyboard(preset) }
+        return card
+    }
+
+    private fun applyMyKeyboard(preset: JSONObject) {
+        try {
+            val photo = preset.optString("photoFile")
+            if (preset.optString("bgType") == "photo" && photo.isNotEmpty()) {
+                val source = File(filesDir, photo)
+                if (source.exists()) {
+                    source.copyTo(
+                        File(filesDir, DiyPrefs.PHOTO_FILE), overwrite = true
+                    )
+                }
+            }
+            DiyPrefs.applyMyKeyboard(prefs.edit(), preset).apply()
+            Toast.makeText(
+                this,
+                "\"" + preset.optString("name", "My Keyboard") +
+                    "\" applied to your keyboard 💜",
+                Toast.LENGTH_LONG
+            ).show()
+            refreshContent()
+        } catch (e: Exception) {
+            Toast.makeText(
+                this, "Could not apply. Please try again.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun scheduleTemplatesRefresh() {

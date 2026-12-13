@@ -1,6 +1,7 @@
 package com.stylishfonts.themes
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -17,6 +18,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -26,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 import java.io.File
 import java.io.FileOutputStream
+import org.json.JSONObject
 
 /**
  * DIY Keyboard screen (v4) — original implementation of the reference
@@ -195,6 +198,22 @@ class DiyActivity : Activity() {
         }
         root.addView(previewBox)
 
+        // v17: save this exact DIY keyboard into My Keyboards folder.
+        root.addView(TextView(this).apply {
+            text = "💾 Save to My Keyboards"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorAccent)
+            gravity = Gravity.CENTER
+            background = roundedBg(colorLavender, 16)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(dp(14), dp(6), dp(14), 0) }
+            setOnClickListener { promptSaveMyKeyboard() }
+        })
+
         // Tab chips.
         tabRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -334,6 +353,88 @@ class DiyActivity : Activity() {
         } else {
             selectedTheme.font
         }
+    }
+
+    private fun promptSaveMyKeyboard() {
+        val count = DiyPrefs.myKeyboards(prefs).length()
+        val input = EditText(this).apply {
+            setText("My Keyboard " + (count + 1))
+            setSelection(text.length)
+            hint = "Keyboard name"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("💾 Save to My Keyboards")
+            .setMessage(
+                "This exact keyboard — theme, colours, font, background, " +
+                    "effect and sound — will be saved in Mine → " +
+                    "My Keyboards. Tap it any time to apply it instantly."
+            )
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim()
+                    .ifEmpty { "My Keyboard " + (count + 1) }
+                try {
+                    DiyPrefs.saveMyKeyboard(prefs, snapshotPreset(name))
+                    Toast.makeText(
+                        this,
+                        "Saved to My Keyboards 💜 Find it in the Mine tab.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this, "Could not save. Please try again.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun snapshotPreset(name: String): JSONObject {
+        var photoFile = ""
+        if (bgType == "photo") {
+            val source = if (photoPending) {
+                File(filesDir, PENDING_PHOTO)
+            } else {
+                File(filesDir, DiyPrefs.PHOTO_FILE)
+            }
+            if (source.exists()) {
+                photoFile = "preset_photo_" +
+                    System.currentTimeMillis() + ".jpg"
+                source.copyTo(File(filesDir, photoFile), overwrite = true)
+            }
+        }
+        return JSONObject()
+            .put("name", name)
+            .put("theme", loadedForTheme)
+            .put("font", fontName)
+            .put("bgType", bgType)
+            .put("bgColors", bgColors)
+            .put("bgDeco", bgDeco)
+            .put("bgName", bgName)
+            .put("photoFile", photoFile)
+            .put("bgBrightness", bgBrightness)
+            .put("kbBrightness", kbBrightness)
+            .put("textColor", textColor)
+            .put("keyColor", keyColor)
+            .put("fontSize", fontSize)
+            .put("kbHeight", kbHeight)
+            .put("keyShape", keyShape)
+            .put("decoEmoji", decoEmoji)
+            .put("effect", effect)
+            .put("effectSize", effectSize)
+            .put("effectStyle", effectStyle)
+            .put("effectAmount", effectAmount)
+            .put("numberColor", numberColor)
+            .put("numberStyle", numberStyle)
+            .put("soundChar", soundChar)
+            .put("soundFunc", soundFunc)
+            .put("volume", volume)
+            .put(
+                "unicodeStyle",
+                prefs.getString(DiyPrefs.UNICODE_STYLE, "") ?: ""
+            )
     }
 
     private fun save() {
