@@ -232,11 +232,13 @@ class KeyboardService : InputMethodService() {
                     else -> listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 }
                 root.addView(keyRow(
-                    rows[0].map { displayLetter(it) }, theme, keyTypeface, 54
+                    rows[0].map { displayLetter(it) }, theme, keyTypeface, 54,
+                    rowIndex = 1
                 ) { commit(it, styled = true); afterLetterTyped() })
                 root.addView(keyRow(
                     rows[1].map { displayLetter(it) }, theme, keyTypeface, 54,
-                    sidePaddingDp = if (rows[1].length < 10) 14 else 2
+                    sidePaddingDp = if (rows[1].length < 10) 14 else 2,
+                    rowIndex = 2
                 ) { commit(it, styled = true); afterLetterTyped() })
                 // Shift + letters + backspace.
                 val third = LinearLayout(this).apply {
@@ -269,7 +271,7 @@ class KeyboardService : InputMethodService() {
                     val label = displayLetter(ch)
                     third.addView(key(
                         label, theme, keyTypeface, 54, 1f,
-                        keyIndex = chIndex + 1
+                        keyIndex = chIndex, rowIndex = 3
                     ) {
                         commit(label, styled = true)
                         afterLetterTyped()
@@ -530,6 +532,7 @@ class KeyboardService : InputMethodService() {
         keyTypeface: Typeface,
         heightDp: Int,
         sidePaddingDp: Int = 0,
+        rowIndex: Int = 0,
         onTap: (String) -> Unit
     ): LinearLayout {
         val row = LinearLayout(this).apply {
@@ -539,7 +542,7 @@ class KeyboardService : InputMethodService() {
         for ((labelIndex, label) in labels.withIndex()) {
             row.addView(key(
                 label, theme, keyTypeface, heightDp, 1f,
-                keyIndex = labelIndex
+                keyIndex = labelIndex, rowIndex = rowIndex
             ) {
                 onTap(label)
             })
@@ -556,12 +559,21 @@ class KeyboardService : InputMethodService() {
         highlighted: Boolean = false,
         accentRow: Boolean = false,
         keyIndex: Int = 0,
+        rowIndex: Int = 0,
         keyColorOverride: Int? = null,
         textColorOverride: Int? = null,
         functionKey: Boolean = false,
         onTap: () -> Unit
     ): TextView {
-        val keyColor = if (keyColorOverride != null) {
+        // v11 Fancy plush: red accent char keys (W, G) + red function
+        // keys (shift, delete, enter) like the reference.
+        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+            keyColorOverride == null && diyKeyColor.isEmpty() &&
+            (label == "W" || label == "G" || label == "w" || label == "g" ||
+                label == "⇧" || label == "⇪" || label == "⌫" || label == "⏎")
+        val keyColor = if (fancyRed) {
+            DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), diyKbBrightness)
+        } else if (keyColorOverride != null) {
             keyColorOverride
         } else if (accentRow) {
             // Number row: theme's distinct colour (v6), or the user's
@@ -577,7 +589,7 @@ class KeyboardService : InputMethodService() {
             // v8 plush: alternating key colours unless the user set
             // their own DIY key colour.
             val themeKey = if (theme.keyStyle == "Plush" &&
-                keyIndex % 3 == 1 && theme.altKeyColor.isNotEmpty()
+                (keyIndex + rowIndex) % 3 == 0 && theme.altKeyColor.isNotEmpty()
             ) {
                 theme.altKeyColor
             } else {
@@ -691,7 +703,9 @@ class KeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (textColorOverride != null) {
+                if (fancyRed) {
+                    Color.WHITE
+                } else if (textColorOverride != null) {
                     textColorOverride
                 } else if (accentRow) {
                     if (diyNumberColor.isEmpty()) {

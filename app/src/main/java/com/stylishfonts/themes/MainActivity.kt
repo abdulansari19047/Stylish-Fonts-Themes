@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -26,11 +27,13 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Switch
@@ -546,8 +549,11 @@ class MainActivity : Activity() {
         // v8: wider, shorter, keyboard-shaped preview (user: tall
         // cards did not look like a keyboard). Same height for all.
         val previewFrame = FrameLayout(this)
+        // v10 Fancy: baked preview image, exactly like the approved
+        // mock samples (no live key overlay). Others: live preview.
         previewFrame.addView(
-            keyboardPreview(theme, keyTextSize = 7.5f, keyHeightDp = 15)
+            bakedFancyPreview(theme)
+                ?: keyboardPreview(theme, keyTextSize = 7.5f, keyHeightDp = 15)
         )
         if (selected) {
             previewFrame.addView(TextView(this).apply {
@@ -614,6 +620,40 @@ class MainActivity : Activity() {
     }
 
     /**
+     * v10 Fancy Keyboard preview: the keyboard is baked into the
+     * preview image (assets/fancy_preview_XX.webp, same composition
+     * as the user-approved mock samples: plush background, big cream
+     * rounded keys, alternating pastel, distinct number row), shown
+     * full-bleed at its wide 900x560 keyboard aspect. Null (missing
+     * asset) falls back to the live keyboardPreview.
+     */
+    private fun bakedFancyPreview(theme: ThemeItem): View? {
+        if (theme.imageAsset.isEmpty()) return null
+        val bitmap = PlushImages.bitmap(
+            this, PlushImages.previewAsset(theme.imageAsset), maxWidth = 900
+        ) ?: return null
+        return ImageView(this).apply {
+            setImageBitmap(bitmap)
+            scaleType = ImageView.ScaleType.FIT_XY
+            adjustViewBounds = true
+            contentDescription = theme.name + " keyboard preview"
+            elevation = dp(2).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(
+                        0, 0, view.width, view.height, dp(22).toFloat()
+                    )
+                }
+            }
+            clipToOutline = true
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+    }
+
+    /**
      * Mini keyboard drawn in code (original art): rich 3-stop gradient,
      * emoji decorations scattered over it, glossy rounded key pills,
      * a number row on top in this theme's own distinct colour (v6,
@@ -675,14 +715,14 @@ class MainActivity : Activity() {
         }
         box.addView(numRow)
         val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
-        for (row in rows) {
+        for ((rowIndex, row) in rows.withIndex()) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
             for ((chIndex, ch) in row.withIndex()) {
                 rowLayout.addView(keyView(
                     ch.toString(), theme, keyTextSize, keyHeightDp, 1f,
-                    keyTypeface, keyIndex = chIndex
+                    keyTypeface, keyIndex = chIndex, rowIndex = rowIndex + 1
                 ))
             }
             box.addView(rowLayout)
@@ -754,12 +794,20 @@ class MainActivity : Activity() {
         weight: Float,
         keyTypeface: Typeface,
         accentRow: Boolean = false,
-        keyIndex: Int = 0
+        keyIndex: Int = 0,
+        rowIndex: Int = 0
     ): TextView {
         val plush = theme.keyStyle == "Plush"
-        val keyColor = if (accentRow) {
+        // v11 Fancy: red accent char keys (W, G).
+        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+            (label == "W" || label == "G")
+        val keyColor = if (fancyRed) {
+            Color.parseColor("#C61E2D")
+        } else if (accentRow) {
             Color.parseColor(Themes.numberRowColorHex(theme))
-        } else if (plush && keyIndex % 3 == 1 && theme.altKeyColor.isNotEmpty()) {
+        } else if (plush && (keyIndex + rowIndex) % 3 == 0 &&
+            theme.altKeyColor.isNotEmpty()
+        ) {
             // v9 plush: cream keys with alternating pastel accent keys.
             Color.parseColor(theme.altKeyColor)
         } else {
@@ -819,7 +867,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (accentRow) {
+                if (fancyRed) {
+                    Color.WHITE
+                } else if (accentRow) {
                     Color.parseColor(Themes.numberRowTextColorHex(theme))
                 } else {
                     Color.parseColor(theme.keyTextColor)
@@ -847,7 +897,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(8), dp(18), 0)
         }
-        view.addView(keyboardPreview(theme, keyTextSize = 13f, keyHeightDp = 36))
+        view.addView(
+            bakedFancyPreview(theme)
+                ?: keyboardPreview(theme, keyTextSize = 13f, keyHeightDp = 36)
+        )
         view.addView(TextView(this).apply {
             text = theme.category + " • Free • Font: " + theme.font
             textSize = 14f

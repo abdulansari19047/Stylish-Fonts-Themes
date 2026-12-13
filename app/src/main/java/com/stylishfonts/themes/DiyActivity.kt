@@ -437,13 +437,14 @@ class DiyActivity : Activity() {
         }
         box.addView(numRow)
         val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
-        for (row in rows) {
+        for ((rowIndex, row) in rows.withIndex()) {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
             for ((chIndex, ch) in row.withIndex()) {
                 rowLayout.addView(previewKey(
-                    ch.toString(), theme, 1f, keyIndex = chIndex
+                    ch.toString(), theme, 1f, keyIndex = chIndex,
+                    rowIndex = rowIndex + 1
                 ))
             }
             box.addView(rowLayout)
@@ -510,11 +511,17 @@ class DiyActivity : Activity() {
         theme: ThemeItem,
         weight: Float,
         accentRow: Boolean = false,
-        keyIndex: Int = 0
+        keyIndex: Int = 0,
+        rowIndex: Int = 0
     ): TextView {
         val plushLook = keyShape == "Glossy" && theme.keyStyle == "Plush"
         val numberPlush = accentRow && numberStyle == "Plush"
-        val baseKey = if (accentRow) {
+        // v11 Fancy: red accent char keys (W, G) unless user key colour.
+        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+            keyColor.isEmpty() && (label == "W" || label == "G")
+        val baseKey = if (fancyRed) {
+            DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), kbBrightness)
+        } else if (accentRow) {
             // v6 theme colour by default; v8 DIY number colour wins.
             DiyPrefs.adjustBrightness(
                 DiyPrefs.parseColorOr(
@@ -524,7 +531,7 @@ class DiyActivity : Activity() {
                 kbBrightness
             )
         } else {
-            val themeKey = if (plushLook && keyIndex % 3 == 1 &&
+            val themeKey = if (plushLook && (keyIndex + rowIndex) % 3 == 0 &&
                 theme.altKeyColor.isNotEmpty()
             ) {
                 theme.altKeyColor
@@ -591,7 +598,9 @@ class DiyActivity : Activity() {
             gravity = Gravity.CENTER
             typeface = typefaceFor(fontName)
             setTextColor(
-                if (accentRow) {
+                if (fancyRed) {
+                    Color.WHITE
+                } else if (accentRow) {
                     if (numberColor.isEmpty()) {
                         Color.parseColor(Themes.numberRowTextColorHex(theme))
                     } else {

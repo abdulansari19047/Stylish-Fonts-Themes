@@ -14,7 +14,7 @@ import android.graphics.RectF
 import android.graphics.drawable.Drawable
 
 /**
- * v9: real plush/felt background images for the 50 Fancy Keyboard
+ * v9/v10: real plush/felt images for the 50 Fancy Keyboard
  * themes (user rejected the v8 code-gradient look and approved
  * generated plush images instead). Each theme maps to one asset
  * (fancy_01.webp .. fancy_50.webp, variants of 8 generated plush
@@ -26,10 +26,20 @@ object PlushImages {
 
     private val cache = HashMap<String, Bitmap?>()
 
-    fun bitmap(context: Context, asset: String): Bitmap? {
+    /** v10 baked preview asset for a Fancy background asset. */
+    fun previewAsset(imageAsset: String): String =
+        if (imageAsset.isEmpty()) ""
+        else imageAsset.replaceFirst("fancy_", "fancy_preview_")
+
+    fun bitmap(
+        context: Context,
+        asset: String,
+        maxWidth: Int = 720
+    ): Bitmap? {
         if (asset.isEmpty()) return null
+        val cacheKey = asset + "@" + maxWidth
         synchronized(cache) {
-            if (cache.containsKey(asset)) return cache[asset]
+            if (cache.containsKey(cacheKey)) return cache[cacheKey]
         }
         val decoded = try {
             val bounds = BitmapFactory.Options()
@@ -38,7 +48,7 @@ object PlushImages {
                 BitmapFactory.decodeStream(it, null, bounds)
             }
             var sample = 1
-            while (bounds.outWidth / sample > 720) sample *= 2
+            while (bounds.outWidth / sample > maxWidth) sample *= 2
             val options = BitmapFactory.Options()
                 .apply { inSampleSize = sample }
             context.assets.open(asset).use {
@@ -50,7 +60,7 @@ object PlushImages {
         synchronized(cache) {
             // Keep memory bounded: at most ~12 plush bitmaps resident.
             if (cache.size >= 12) cache.clear()
-            cache[asset] = decoded
+            cache[cacheKey] = decoded
         }
         return decoded
     }
