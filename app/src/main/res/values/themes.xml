@@ -6,5 +6,15 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:statusBarColor">#F5F1FF</item>
         <item name="android:navigationBarColor">#F5F1FF</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
+    <!-- v8 splash: brand background, never black (user request).
+         Android 12+ splash uses the launcher icon on this colour,
+         then SplashActivity shows icon + name in the centre. -->
+    <style name="Theme.StylishFontsThemes.Splash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F1FF</item>
+        <item name="android:navigationBarColor">#F5F1FF</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 </resources>

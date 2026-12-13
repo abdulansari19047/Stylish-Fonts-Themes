@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v8 splash window background: brand gradient + app icon centre,
+     so opening the app never shows a black screen (user request).
+     SplashActivity draws the same look plus the app name below. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#F5F1FF"
+                android:centerColor="#EDE7FF"
+                android:endColor="#FBCFE8" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/splash_icon"
+        android:width="120dp"
+        android:height="120dp"
+        android:gravity="center" />
+</layer-list>

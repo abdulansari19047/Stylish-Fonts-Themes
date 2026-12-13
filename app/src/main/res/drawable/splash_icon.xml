@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon: same original A + sparkle as the launcher icon,
+     on its purple-pink rounded square (drawn from scratch). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M14,4 L94,4 A10,10 0 0 1 104,14 L104,94 A10,10 0 0 1 94,104 L14,104 A10,10 0 0 1 4,94 L4,14 A10,10 0 0 1 14,4 Z"
+        android:fillColor="#7C4DFF" />
+    <path
+        android:pathData="M4,104 L104,24 L104,94 A10,10 0 0 1 94,104 Z"
+        android:fillColor="#EC4899" />
+    <path
+        android:pathData="M54,26 L78,82 L66,82 L60,66 L48,66 L42,82 L30,82 Z
+                          M54,44 L57.5,56 L50.5,56 Z"
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd" />
+    <path
+        android:pathData="M84,22 L87,31 L96,34 L87,37 L84,46 L81,37 L72,34 L81,31 Z"
+        android:fillColor="#FDE68A" />
+</vector>

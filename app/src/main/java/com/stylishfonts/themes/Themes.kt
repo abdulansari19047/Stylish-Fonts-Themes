@@ -1,7 +1,7 @@
 package com.stylishfonts.themes
 
 /**
- * Keyboard themes for Stylish Fonts & Themes (Phase 1 v6 — 400 themes).
+ * Keyboard themes for Stylish Fonts & Themes (Phase 1 v8 — 450 themes).
  *
  * Every theme here is original: a colour palette + emoji decoration drawn
  * in code as a mini keyboard preview. No copied artwork and no movie,
@@ -28,8 +28,14 @@ data class ThemeItem(
     val font: String = "Baloo 2",
     /** Gradient direction 0..3 (v4 variety; default = v3 look). */
     val gradientDir: Int = 0,
-    /** Key look: Glossy (v3 default) / Flat / Outline / Translucent / Dark. */
-    val keyStyle: String = "Glossy"
+    /** Key look: Glossy (v3 default) / Flat / Outline / Translucent / Dark / Plush. */
+    val keyStyle: String = "Glossy",
+    /** v8 plush: alternating key colour (odd keys), "" = single colour. */
+    val altKeyColor: String = "",
+    /** v8 plush: cute mascot emoji shown at the keyboard corner. */
+    val mascot: String = "",
+    /** v8 plush: tiny decoration emoji printed on some keys. */
+    val keyDeco: String = ""
 )
 
 object Themes {
@@ -38,6 +44,7 @@ object Themes {
     val categories: List<Pair<String, String>> = listOf(
         "All" to "✨ All",
         "Trending" to "🔥 Trending",
+        "Fancy Keyboard" to "🧸 Fancy Keyboard",
         "Christmas" to "🎄 Christmas",
         "Cute" to "🐱 Cute",
         "Anime" to "🌸 Anime",
@@ -132,9 +139,10 @@ object Themes {
 
     /** All themes: 42 handcrafted first (stable identity/order for saved
      *  selections), then 288 generated (v4), then 70 premium-quality
-     *  themes appended (v5) = 400 total. Existing order never changes. */
+     *  themes appended (v5), then 50 plush/felt themes appended (v8)
+     * = 450 total. Existing order never changes. */
     val allThemes: List<ThemeItem> by lazy {
-        handcrafted + generatedThemes() + premiumThemes()
+        handcrafted + generatedThemes() + premiumThemes() + plushThemes()
     }
 
     private data class Palette(
@@ -338,6 +346,70 @@ object Themes {
         return out
     }
 
+    /**
+     * 50 plush/felt themes (v8, user reference images 2026-12-13:
+     * soft fuzzy pastel backgrounds, puffy rounded stitched keys,
+     * alternating key colours, tiny decorations on keys, cute mascot
+     * at the corner, distinct number-row colour). Code-drawn
+     * approximation of that 3D felt look — no copied artwork.
+     * 10 moods (Christmas penguin, snowman, teddy, kitty, bunny,
+     * candy, whale ocean, spring lamb, autumn fox, starry) x 5
+     * colour variants, interleaved so neighbours contrast.
+     * premium = true is data only; UI locks stay OFF in test period.
+     */
+    private fun plushThemes(): List<ThemeItem> = listOf(
+ThemeItem("Cozy Christmas Penguin Plush", "Fancy Keyboard", "🐧", "#B8DBFF", "#9188F7", "#E6EEFF", "#1B436B", premium = true, accent = "#EB3B3B", decorations = "🎄 ❄️ 🎀 ⭐", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#D489FA", mascot = "🐧", keyDeco = "❄️"),
+            ThemeItem("Cozy Snowman Cuddle Plush", "Fancy Keyboard", "⛄", "#B8E4FF", "#888CF7", "#E6F1FF", "#1B4C6B", premium = true, accent = "#EB3B4F", decorations = "⛄ ❄️ 🎄 ⭐", font = "Comfortaa", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#C789FA", mascot = "⛄", keyDeco = "❄️"),
+            ThemeItem("Cozy Teddy Hug Plush", "Fancy Keyboard", "🧸", "#FFE2B8", "#E3F788", "#FFF9E6", "#6B4B1B", premium = true, accent = "#3BD9EB", decorations = "🧸 🎀 💛 ✨", font = "Caveat", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#A4FA89", mascot = "🧸", keyDeco = "🎀"),
+            ThemeItem("Cozy Kitty Cuddle Plush", "Fancy Keyboard", "🐱", "#FFB8CB", "#F7AB88", "#FFE6E8", "#6B1B30", premium = true, accent = "#3BEB64", decorations = "🐱 🎀 🌸 💗", font = "Courgette", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FAEF89", mascot = "🐱", keyDeco = "🐾"),
+            ThemeItem("Cozy Bunny Fluff Plush", "Fancy Keyboard", "🐰", "#FBB8FF", "#F788BC", "#FFE6FC", "#671B6B", premium = true, accent = "#9BEB3B", decorations = "🐰 🌸 ☁️ ✨", font = "Patrick Hand", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FA9789", mascot = "🐰", keyDeco = "🌸"),
+            ThemeItem("Cozy Candy Felt Plush", "Fancy Keyboard", "🍬", "#FFB8D5", "#F79B88", "#FFE6EC", "#6B1B3C", premium = true, accent = "#3BEB49", decorations = "🍬 🍭 💗 ✨", font = "Pacifico", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FADE89", mascot = "🍬", keyDeco = "🍭"),
+            ThemeItem("Cozy Whale Ocean Plush", "Fancy Keyboard", "🐳", "#B8D8FF", "#9788F7", "#E6EDFF", "#1B3F6B", premium = true, accent = "#EB433B", decorations = "🐳 🌊 🐚 ✨", font = "Gochi Hand", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#DA89FA", mascot = "🐳", keyDeco = "🐚"),
+            ThemeItem("Cozy Spring Lamb Plush", "Fancy Keyboard", "🐑", "#B8FFC5", "#88F7DD", "#E6FFEE", "#1B6B2A", premium = true, accent = "#B33BEB", decorations = "🐑 🌷 🌿 ✨", font = "Baloo 2", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#89D3FA", mascot = "🐑", keyDeco = "🌷"),
+            ThemeItem("Cozy Autumn Fox Plush", "Fancy Keyboard", "🦊", "#FFF2B8", "#CBF788", "#FFFFE6", "#6B5C1B", premium = true, accent = "#3BB3EB", decorations = "🦊 🍂 🍁 ✨", font = "Coiny", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#8BFA89", mascot = "🦊", keyDeco = "🍂"),
+            ThemeItem("Cozy Starry Night Plush", "Fancy Keyboard", "⭐", "#EAB8FF", "#F788D8", "#FCE6FF", "#531B6B", premium = true, accent = "#C7EB3B", decorations = "⭐ 🌙 ☁️ ✨", font = "Architects Daughter", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FA8998", mascot = "⭐", keyDeco = "🌙"),
+            ThemeItem("Fluffy Christmas Penguin Plush", "Fancy Keyboard", "🐧", "#D5B8FF", "#F788F7", "#F4E6FF", "#3C1B6B", premium = true, accent = "#EBDC3B", decorations = "🐧 ❄️ 🔔 🎁", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FA89B8", mascot = "🐧", keyDeco = "❄️"),
+            ThemeItem("Fluffy Snowman Cuddle Plush", "Fancy Keyboard", "⛄", "#CDB8FF", "#EA88F7", "#F1E6FF", "#331B6B", premium = true, accent = "#EBC73B", decorations = "❄️ 🧣 ⛄ ✨", font = "Comfortaa", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FA89C5", mascot = "⛄", keyDeco = "❄️"),
+            ThemeItem("Fluffy Teddy Hug Plush", "Fancy Keyboard", "🧸", "#DAFFB8", "#88F793", "#EEFFE6", "#426B1B", premium = true, accent = "#3E3BEB", decorations = "🧸 🍯 🌼 💗", font = "Caveat", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#89FAD6", mascot = "🧸", keyDeco = "🎀"),
+            ThemeItem("Fluffy Kitty Cuddle Plush", "Fancy Keyboard", "🐱", "#FFE6B8", "#DDF788", "#FFFAE6", "#6B4F1B", premium = true, accent = "#3BD0EB", decorations = "🐾 🧶 🐱 ✨", font = "Courgette", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#9EFA89", mascot = "🐱", keyDeco = "🐾"),
+            ThemeItem("Fluffy Bunny Fluff Plush", "Fancy Keyboard", "🐰", "#FFB8C1", "#F7BA88", "#FFE6E6", "#6B1B25", premium = true, accent = "#3BEB7B", decorations = "🥕 🐰 🎀 💜", font = "Patrick Hand", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#F6FA89", mascot = "🐰", keyDeco = "🌸"),
+            ThemeItem("Fluffy Candy Felt Plush", "Fancy Keyboard", "🍬", "#FFDBB8", "#EEF788", "#FFF6E6", "#6B431B", premium = true, accent = "#3BEBEB", decorations = "🧁 🍬 🌈 💖", font = "Pacifico", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#AFFA89", mascot = "🍬", keyDeco = "🍭"),
+            ThemeItem("Fluffy Whale Ocean Plush", "Fancy Keyboard", "🐳", "#D9B8FF", "#F788F2", "#F6E6FF", "#401B6B", premium = true, accent = "#EBE53B", decorations = "🐠 💙 🌊 ⭐", font = "Gochi Hand", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FA89B3", mascot = "🐳", keyDeco = "🐚"),
+            ThemeItem("Fluffy Spring Lamb Plush", "Fancy Keyboard", "🐑", "#B8F8FF", "#88ABF7", "#E6F8FF", "#1B636B", premium = true, accent = "#EB3B81", decorations = "🌼 🐑 🦋 💚", font = "Baloo 2", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#A789FA", mascot = "🐑", keyDeco = "🌷"),
+            ThemeItem("Fluffy Autumn Fox Plush", "Fancy Keyboard", "🦊", "#CBFFB8", "#88F7AB", "#E8FFE6", "#306B1B", premium = true, accent = "#643BEB", decorations = "🍄 🦊 🌻 🧡", font = "Coiny", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#89FAEF", mascot = "🦊", keyDeco = "🍂"),
+            ThemeItem("Fluffy Starry Night Plush", "Fancy Keyboard", "⭐", "#FFB8D3", "#F79E88", "#FFE6EB", "#6B1B3A", premium = true, accent = "#3BEB4F", decorations = "🪐 ⭐ 💜 🌟", font = "Architects Daughter", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FAE289", mascot = "⭐", keyDeco = "🌙"),
+            ThemeItem("Soft Christmas Penguin Plush", "Fancy Keyboard", "🐧", "#FFB8E7", "#F78891", "#FFE6F2", "#6B1B50", premium = true, accent = "#58EB3B", decorations = "🎄 ❄️ 🎀 ⭐", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FAC289", mascot = "🐧", keyDeco = "❄️"),
+            ThemeItem("Soft Snowman Cuddle Plush", "Fancy Keyboard", "⛄", "#FFB8F0", "#F7889E", "#FFE6F5", "#6B1B5A", premium = true, accent = "#6DEB3B", decorations = "⛄ ❄️ 🎄 ⭐", font = "Comfortaa", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FAB589", mascot = "⛄", keyDeco = "❄️"),
+            ThemeItem("Soft Teddy Hug Plush", "Fancy Keyboard", "🧸", "#B8FFD7", "#88F5F7", "#E6FFF5", "#1B6B3E", premium = true, accent = "#DF3BEB", decorations = "🧸 🎀 💛 ✨", font = "Caveat", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#89B6FA", mascot = "🧸", keyDeco = "🎀"),
+            ThemeItem("Soft Kitty Cuddle Plush", "Fancy Keyboard", "🐱", "#D7FFB8", "#88F799", "#ECFFE6", "#3E6B1B", premium = true, accent = "#463BEB", decorations = "🐱 🎀 🌸 💗", font = "Courgette", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#89FADC", mascot = "🐱", keyDeco = "🐾"),
+            ThemeItem("Soft Bunny Fluff Plush", "Fancy Keyboard", "🐰", "#FFF0B8", "#CFF788", "#FFFEE6", "#6B5A1B", premium = true, accent = "#3BB9EB", decorations = "🐰 🌸 ☁️ ✨", font = "Patrick Hand", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#8FFA89", mascot = "🐰", keyDeco = "🌸"),
+            ThemeItem("Soft Candy Felt Plush", "Fancy Keyboard", "🍬", "#E1FFB8", "#88F788", "#F0FFE6", "#4A6B1B", premium = true, accent = "#3B49EB", decorations = "🍬 🍭 💗 ✨", font = "Pacifico", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#89FACB", mascot = "🍬", keyDeco = "🍭"),
+            ThemeItem("Soft Whale Ocean Plush", "Fancy Keyboard", "🐳", "#FFB8E4", "#F7888C", "#FFE6F1", "#6B1B4C", premium = true, accent = "#4FEB3B", decorations = "🐳 🌊 🐚 ✨", font = "Gochi Hand", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FAC789", mascot = "🐳", keyDeco = "🐚"),
+            ThemeItem("Soft Spring Lamb Plush", "Fancy Keyboard", "🐑", "#B9B8FF", "#CB88F7", "#EAE6FF", "#1C1B6B", premium = true, accent = "#EB963B", decorations = "🐑 🌷 🌿 ✨", font = "Baloo 2", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FA89E5", mascot = "🐑", keyDeco = "🌷"),
+            ThemeItem("Soft Autumn Fox Plush", "Fancy Keyboard", "🦊", "#B8FFE6", "#88DDF7", "#E6FFFA", "#1B6B4F", premium = true, accent = "#EB3BD0", decorations = "🦊 🍂 🍁 ✨", font = "Coiny", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#899EFA", mascot = "🦊", keyDeco = "🍂"),
+            ThemeItem("Soft Starry Night Plush", "Fancy Keyboard", "⭐", "#FFDEB8", "#EAF788", "#FFF7E6", "#6B461B", premium = true, accent = "#3BE5EB", decorations = "⭐ 🌙 ☁️ ✨", font = "Architects Daughter", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#ABFA89", mascot = "⭐", keyDeco = "🌙"),
+            ThemeItem("Dreamy Christmas Penguin Plush", "Fancy Keyboard", "🐧", "#FFDBB8", "#EEF788", "#FFF6E6", "#6B431B", premium = true, accent = "#3BEBEB", decorations = "🐧 ❄️ 🔔 🎁", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#AFFA89", mascot = "🐧", keyDeco = "❄️"),
+            ThemeItem("Dreamy Snowman Cuddle Plush", "Fancy Keyboard", "⛄", "#FFD3B8", "#F7F488", "#FFF4E6", "#6B3A1B", premium = true, accent = "#3BEBD6", decorations = "❄️ 🧣 ⛄ ✨", font = "Comfortaa", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#BCFA89", mascot = "⛄", keyDeco = "❄️"),
+            ThemeItem("Dreamy Teddy Hug Plush", "Fancy Keyboard", "🧸", "#B8D4FF", "#9C88F7", "#E6EBFF", "#1B3B6B", premium = true, accent = "#EB4C3B", decorations = "🧸 🍯 🌼 💗", font = "Caveat", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#E089FA", mascot = "🧸", keyDeco = "🎀"),
+            ThemeItem("Dreamy Kitty Cuddle Plush", "Fancy Keyboard", "🐱", "#B8FFEC", "#88D4F7", "#E6FFFC", "#1B6B56", premium = true, accent = "#EB3BC2", decorations = "🐾 🧶 🐱 ✨", font = "Courgette", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#8995FA", mascot = "🐱", keyDeco = "🐾"),
+            ThemeItem("Dreamy Bunny Fluff Plush", "Fancy Keyboard", "🐰", "#BBFFB8", "#88F7C3", "#E6FFE8", "#1F6B1B", premium = true, accent = "#8A3BEB", decorations = "🥕 🐰 🎀 💜", font = "Patrick Hand", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#89EDFA", mascot = "🐰", keyDeco = "🌸"),
+            ThemeItem("Dreamy Candy Felt Plush", "Fancy Keyboard", "🍬", "#B8FFE1", "#88E5F7", "#E6FFF9", "#1B6B4A", premium = true, accent = "#EB3BDC", decorations = "🧁 🍬 🌈 💖", font = "Pacifico", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#89A6FA", mascot = "🍬", keyDeco = "🍭"),
+            ThemeItem("Dreamy Whale Ocean Plush", "Fancy Keyboard", "🐳", "#FFDFB8", "#E9F788", "#FFF8E6", "#6B471B", premium = true, accent = "#3BE2EB", decorations = "🐠 💙 🌊 ⭐", font = "Gochi Hand", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#A9FA89", mascot = "🐳", keyDeco = "🐚"),
+            ThemeItem("Dreamy Spring Lamb Plush", "Fancy Keyboard", "🐑", "#FFB8F2", "#F788A2", "#FFE6F6", "#6B1B5C", premium = true, accent = "#72EB3B", decorations = "🌼 🐑 🦋 💚", font = "Baloo 2", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FAB189", mascot = "🐑", keyDeco = "🌷"),
+            ThemeItem("Dreamy Autumn Fox Plush", "Fancy Keyboard", "🦊", "#B8C5FF", "#B588F7", "#E6E6FF", "#1B2A6B", premium = true, accent = "#EB723B", decorations = "🍄 🦊 🌻 🧡", font = "Coiny", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#F889FA", mascot = "🦊", keyDeco = "🍂"),
+            ThemeItem("Dreamy Starry Night Plush", "Fancy Keyboard", "⭐", "#CDFFB8", "#88F7A8", "#E9FFE6", "#336B1B", premium = true, accent = "#5E3BEB", decorations = "🪐 ⭐ 💜 🌟", font = "Architects Daughter", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#89FAEB", mascot = "⭐", keyDeco = "🌙"),
+            ThemeItem("Velvet Christmas Penguin Plush", "Fancy Keyboard", "🐧", "#4C8C3F", "#43BF77", "#E6FFE6", "#286B1B", premium = true, accent = "#753BEB", decorations = "🎄 ❄️ 🎀 ⭐", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#89FAFA", mascot = "🐧", keyDeco = "❄️"),
+            ThemeItem("Velvet Snowman Cuddle Plush", "Fancy Keyboard", "⛄", "#CCFFB8", "#88F7A9", "#E8FFE6", "#326B1B", premium = true, accent = "#613BEB", decorations = "⛄ ❄️ 🎄 ⭐", font = "Comfortaa", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#89FAED", mascot = "⛄", keyDeco = "❄️"),
+            ThemeItem("Velvet Teddy Hug Plush", "Fancy Keyboard", "🧸", "#873F8C", "#BF437F", "#FFE6FC", "#661B6B", premium = true, accent = "#9EEB3B", decorations = "🧸 🎀 💛 ✨", font = "Caveat", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FA9589", mascot = "🧸", keyDeco = "🎀"),
+            ThemeItem("Velvet Kitty Cuddle Plush", "Fancy Keyboard", "🐱", "#BCB8FF", "#D088F7", "#EBE6FF", "#201B6B", premium = true, accent = "#EB9E3B", decorations = "🐱 🎀 🌸 💗", font = "Courgette", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FA89E0", mascot = "🐱", keyDeco = "🐾"),
+            ThemeItem("Velvet Bunny Fluff Plush", "Fancy Keyboard", "🐰", "#3F768C", "#4354BF", "#E6F4FF", "#1B546B", premium = true, accent = "#EB3B61", decorations = "🐰 🌸 ☁️ ✨", font = "Patrick Hand", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#BC89FA", mascot = "🐰", keyDeco = "🌸"),
+            ThemeItem("Velvet Candy Felt Plush", "Fancy Keyboard", "🍬", "#B8BEFF", "#C088F7", "#E8E6FF", "#1B216B", premium = true, accent = "#EB843B", decorations = "🍬 🍭 💗 ✨", font = "Pacifico", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FA89F1", mascot = "🍬", keyDeco = "🍭"),
+            ThemeItem("Velvet Whale Ocean Plush", "Fancy Keyboard", "🐳", "#488C3F", "#43BF7D", "#E6FFE7", "#246B1B", premium = true, accent = "#7E3BEB", decorations = "🐳 🌊 🐚 ✨", font = "Gochi Hand", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#89F4FA", mascot = "🐳", keyDeco = "🐚"),
+            ThemeItem("Velvet Spring Lamb Plush", "Fancy Keyboard", "🐑", "#FFDCB8", "#ECF788", "#FFF7E6", "#6B441B", premium = true, accent = "#3BE8EB", decorations = "🐑 🌷 🌿 ✨", font = "Baloo 2", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#ADFA89", mascot = "🐑", keyDeco = "🌷"),
+            ThemeItem("Velvet Autumn Fox Plush", "Fancy Keyboard", "🦊", "#8C3F81", "#BF4364", "#FFE6F7", "#6B1B5F", premium = true, accent = "#78EB3B", decorations = "🦊 🍂 🍁 ✨", font = "Coiny", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FAAD89", mascot = "🦊", keyDeco = "🍂"),
+            ThemeItem("Velvet Starry Night Plush", "Fancy Keyboard", "⭐", "#B8FDFF", "#88B3F7", "#E6FAFF", "#1B686B", premium = true, accent = "#EB3B8D", decorations = "⭐ 🌙 ☁️ ✨", font = "Architects Daughter", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#A089FA", mascot = "⭐", keyDeco = "🌙")
+    )
+
     private fun blendHex(hex: String, other: String, ratio: Float): String {
         fun channel(value: String, start: Int): Int =
             value.substring(start, start + 2).toInt(16)
@@ -359,7 +431,7 @@ object Themes {
      * Derived from the theme's accent hue, rotated by 47 degrees per
      * theme index (golden-angle style stride), with saturation/value
      * also varying by index — so neighbouring themes in the grid always
-     * show clearly different number colours and no two of the 400 themes
+     * show clearly different number colours and no two of the 450 themes
      * share the same one. If the result would sit too close to a vivid
      * key colour, the hue is pushed another 90 degrees so the numbers
      * always contrast with the letter keys. Same function is used by

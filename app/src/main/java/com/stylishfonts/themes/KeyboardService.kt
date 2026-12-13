@@ -42,7 +42,12 @@ class KeyboardService : InputMethodService() {
     private enum class Page { LETTERS, SYMBOLS, EMOJI, STYLES, SPECIAL }
 
     private var page: Page = Page.LETTERS
-    private var shifted: Boolean = false
+    // v8 shift: OFF -> one tap ONE (one uppercase, then auto-lower)
+    // -> double tap CAPS lock -> tap again OFF.
+    private enum class ShiftState { OFF, ONE, CAPS }
+    private var shiftState: ShiftState = ShiftState.OFF
+    private var lastShiftTapMs: Long = 0L
+    private val shifted: Boolean get() = shiftState != ShiftState.OFF
     private val handler = Handler(Looper.getMainLooper())
     private var repeatDelete: Runnable? = null
     private val typefaceCache = HashMap<Int, Typeface>()
@@ -55,9 +60,16 @@ class KeyboardService : InputMethodService() {
     private var diyKbBrightness: Int = 50
     private var diyKeyShape: String = "Glossy"
     private var diyEffect: String = "None"
-    private var diySound: String = "Click"
+    private var diyEffectSize: Int = 100 // percent 50..200 (v8)
+    private var diyEffectStyle: String = "Fly Up" // v8
+    private var diyEffectAmount: Int = 1 // v8
+    private var diyNumberColor: String = "" // v8
+    private var diyNumberStyle: String = "Theme" // v8
+    private var diySoundChar: String = "Click" // v8 character keys
+    private var diySoundFunc: String = "Click" // v8 function keys
     private var diyVolume: Int = 50
     private var diyUnicodeStyle: String = ""
+    private var diyMatchesTheme: Boolean = false
     private var rootFrame: FrameLayout? = null
     private var specialCategory: String = "Special"
 
@@ -70,7 +82,7 @@ class KeyboardService : InputMethodService() {
         super.onStartInputView(info, restarting)
         // Re-read theme/font/language so app changes apply immediately.
         page = Page.LETTERS
-        shifted = false
+        shiftState = ShiftState.OFF
         setInputView(buildKeyboard())
     }
 
@@ -85,26 +97,91 @@ class KeyboardService : InputMethodService() {
     private fun buildKeyboard(): View {
         val prefs = getSharedPreferences("stylish_fonts_themes", Context.MODE_PRIVATE)
         val theme = Themes.byName(prefs.getString("selected_theme", null))
-        val fontName = prefs.getString("selected_keyboard_font", null) ?: theme.font
+        // Saved DIY visuals belong to the theme they were made for. A
+        // newly applied theme must appear exactly as previewed until
+        // the user customises that theme in DIY and saves it.
+        diyMatchesTheme =
+            prefs.getString(DiyPrefs.THEME_NAME, null) == theme.name
+        val fontName = if (diyMatchesTheme) {
+            prefs.getString("selected_keyboard_font", null) ?: theme.font
+        } else {
+            theme.font
+        }
         val keyTypeface = typefaceFor(fontName)
         val language = prefs.getString("language", "English") ?: "English"
         val numberRow = prefs.getBoolean("number_row", true) // v5: always on by default
-        diyFontScale = prefs.getInt(DiyPrefs.FONT_SIZE, 100) / 100f
-        diyHeightScale = prefs.getInt(DiyPrefs.KB_HEIGHT, 100) / 100f
-        diyTextColor = prefs.getString(DiyPrefs.TEXT_COLOR, "") ?: ""
-        diyKeyColor = prefs.getString(DiyPrefs.KEY_COLOR, "") ?: ""
-        diyKbBrightness = prefs.getInt(DiyPrefs.KB_BRIGHTNESS, 50)
-        diyKeyShape = prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+        diyFontScale = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.FONT_SIZE, 100) / 100f
+        } else {
+            1f
+        }
+        diyHeightScale = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.KB_HEIGHT, 100) / 100f
+        } else {
+            1f
+        }
+        diyTextColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.TEXT_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        diyKeyColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.KEY_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        diyKbBrightness = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.KB_BRIGHTNESS, 50)
+        } else {
+            50
+        }
+        diyKeyShape = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+        } else {
+            "Glossy"
+        }
         diyEffect = prefs.getString(DiyPrefs.EFFECT, "None") ?: "None"
-        diySound = prefs.getString(DiyPrefs.SOUND, "Click") ?: "Click"
+        diyEffectSize = prefs.getInt(DiyPrefs.EFFECT_SIZE, 100)
+            .coerceIn(50, 200)
+        diyEffectStyle = prefs.getString(DiyPrefs.EFFECT_STYLE, "Fly Up")
+            ?: "Fly Up"
+        diyEffectAmount = prefs.getInt(DiyPrefs.EFFECT_AMOUNT, 1)
+            .coerceIn(1, 5)
+        diyNumberColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.NUMBER_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        diyNumberStyle = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.NUMBER_STYLE, "Theme") ?: "Theme"
+        } else {
+            "Theme"
+        }
+        val legacySound = prefs.getString(DiyPrefs.SOUND, "Click") ?: "Click"
+        diySoundChar = prefs.getString(DiyPrefs.SOUND_CHAR, null)
+            ?: legacySound
+        diySoundFunc = prefs.getString(DiyPrefs.SOUND_FUNC, null)
+            ?: legacySound
         diyVolume = prefs.getInt(DiyPrefs.VOLUME, 50)
-        diyUnicodeStyle = prefs.getString(DiyPrefs.UNICODE_STYLE, "") ?: ""
-        val bgBrightness = prefs.getInt(DiyPrefs.BG_BRIGHTNESS, 50)
-        val bgType = prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
+        diyUnicodeStyle = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.UNICODE_STYLE, "") ?: ""
+        } else {
+            ""
+        }
+        val bgBrightness = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.BG_BRIGHTNESS, 50)
+        } else {
+            50
+        }
+        val bgType = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
+        } else {
+            "theme"
+        }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(4), dp(6), dp(8))
+            setPadding(dp(6), dp(2), dp(6), dp(6))
         }
         root.background = keyboardBackground(theme, bgType, bgBrightness, prefs)
         // v6 compact top toolbar: Aa | clear-copied-text |
@@ -120,9 +197,13 @@ class KeyboardService : InputMethodService() {
         if (stripDeco.isNotEmpty()) {
             root.addView(TextView(this).apply {
                 text = stripDeco
-                textSize = 13f
+                textSize = 11f
                 gravity = Gravity.CENTER
-                setPadding(0, 0, 0, dp(2))
+                includeFontPadding = false
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(14)
+                )
             })
         }
 
@@ -134,11 +215,11 @@ class KeyboardService : InputMethodService() {
                     val numRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                     }
-                    for (digit in "1234567890") {
+                    for ((digitIndex, digit) in "1234567890".withIndex()) {
                         val label = digit.toString()
                         numRow.addView(key(
                             label, theme, keyTypeface, 44, 1f,
-                            accentRow = true
+                            accentRow = true, keyIndex = digitIndex
                         ) { commit(label) })
                     }
                     root.addView(numRow)
@@ -150,26 +231,46 @@ class KeyboardService : InputMethodService() {
                 }
                 root.addView(keyRow(
                     rows[0].map { displayLetter(it) }, theme, keyTypeface, 54
-                ) { commit(it, styled = true) })
+                ) { commit(it, styled = true); afterLetterTyped() })
                 root.addView(keyRow(
                     rows[1].map { displayLetter(it) }, theme, keyTypeface, 54,
                     sidePaddingDp = if (rows[1].length < 10) 14 else 2
-                ) { commit(it, styled = true) })
+                ) { commit(it, styled = true); afterLetterTyped() })
                 // Shift + letters + backspace.
                 val third = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                 }
                 third.addView(key(
-                    if (shifted) "⬆" else "⇧", theme, keyTypeface, 54, 1.5f,
-                    highlighted = shifted
+                    when (shiftState) {
+                        ShiftState.CAPS -> "⇪"
+                        ShiftState.ONE -> "⬆"
+                        ShiftState.OFF -> "⇧"
+                    },
+                    theme, keyTypeface, 54, 1.5f,
+                    highlighted = shifted, functionKey = true
                 ) {
-                    shifted = !shifted
+                    val now = System.currentTimeMillis()
+                    shiftState = when (shiftState) {
+                        ShiftState.OFF -> ShiftState.ONE
+                        ShiftState.ONE ->
+                            if (now - lastShiftTapMs <= 400) {
+                                ShiftState.CAPS
+                            } else {
+                                ShiftState.OFF
+                            }
+                        ShiftState.CAPS -> ShiftState.OFF
+                    }
+                    lastShiftTapMs = now
                     setInputView(buildKeyboard())
                 })
-                for (ch in rows[2]) {
+                for ((chIndex, ch) in rows[2].withIndex()) {
                     val label = displayLetter(ch)
-                    third.addView(key(label, theme, keyTypeface, 54, 1f) {
+                    third.addView(key(
+                        label, theme, keyTypeface, 54, 1f,
+                        keyIndex = chIndex + 1
+                    ) {
                         commit(label, styled = true)
+                        afterLetterTyped()
                     })
                 }
                 third.addView(backspaceKey(theme, keyTypeface))
@@ -221,9 +322,24 @@ class KeyboardService : InputMethodService() {
                             highlighted = diyUnicodeStyle == styleName
                         ) {
                             diyUnicodeStyle = styleName
-                            prefs.edit()
-                                .putString(DiyPrefs.UNICODE_STYLE, styleName)
-                                .apply()
+                            if (diyMatchesTheme) {
+                                prefs.edit()
+                                    .putString(
+                                        DiyPrefs.UNICODE_STYLE, styleName
+                                    )
+                                    .apply()
+                            } else {
+                                DiyPrefs.resetVisualForTheme(
+                                    prefs.edit(), theme.name
+                                )
+                                    .putString(
+                                        "selected_keyboard_font", theme.font
+                                    )
+                                    .putString(
+                                        DiyPrefs.UNICODE_STYLE, styleName
+                                    )
+                                    .apply()
+                            }
                             page = Page.LETTERS
                             setInputView(buildKeyboard())
                         })
@@ -266,36 +382,55 @@ class KeyboardService : InputMethodService() {
         }
         bottom.addView(key(
             if (page == Page.SYMBOLS) "ABC" else "?123",
-            theme, keyTypeface, 54, 1.6f
+            theme, keyTypeface, 54, 1.6f, functionKey = true
         ) {
             page = if (page == Page.SYMBOLS) Page.LETTERS else Page.SYMBOLS
             setInputView(buildKeyboard())
         })
         bottom.addView(key(
             if (page == Page.EMOJI) "ABC" else "😀",
-            theme, Typeface.DEFAULT, 54, 1.2f
+            theme, Typeface.DEFAULT, 54, 1.2f, functionKey = true
         ) {
             page = if (page == Page.EMOJI) Page.LETTERS else Page.EMOJI
             setInputView(buildKeyboard())
         })
-        bottom.addView(key("🌐", theme, Typeface.DEFAULT, 54, 1.2f) {
+        bottom.addView(key("🌐", theme, Typeface.DEFAULT, 54, 1.2f, functionKey = true) {
             switchKeyboard()
         })
         // v6: no Aa key in the bottom row any more (user request) —
         // Aa lives only in the top toolbar; spacebar takes the space.
-        val deco = (prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: "")
-            .ifEmpty { theme.emoji }
+        val deco = if (diyMatchesTheme) {
+            (prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: "")
+                .ifEmpty { theme.emoji }
+        } else {
+            theme.emoji
+        }
         bottom.addView(key(
             deco + "  space  " + deco,
-            theme, keyTypeface, 54, 4.6f
+            theme, keyTypeface, 54, 4.6f, functionKey = true
         ) { commit(" ") })
         bottom.addView(key(".", theme, keyTypeface, 54, 1f) { commit(".") })
-        bottom.addView(key("⏎", theme, Typeface.DEFAULT, 54, 1.6f) {
+        bottom.addView(key("⏎", theme, Typeface.DEFAULT, 54, 1.6f, functionKey = true) {
             sendEnter()
         })
         root.addView(bottom)
         val frame = FrameLayout(this)
         frame.addView(root)
+        // v8 plush mascot at the bottom corner, like the reference.
+        if (theme.mascot.isNotEmpty()) {
+            frame.addView(TextView(this).apply {
+                text = theme.mascot
+                textSize = 40f
+                isClickable = false
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.BOTTOM or Gravity.END
+                    setMargins(0, 0, dp(2), dp(2))
+                }
+            })
+        }
         rootFrame = frame
         return frame
     }
@@ -396,8 +531,11 @@ class KeyboardService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             if (sidePaddingDp > 0) setPadding(dp(sidePaddingDp), 0, dp(sidePaddingDp), 0)
         }
-        for (label in labels) {
-            row.addView(key(label, theme, keyTypeface, heightDp, 1f) {
+        for ((labelIndex, label) in labels.withIndex()) {
+            row.addView(key(
+                label, theme, keyTypeface, heightDp, 1f,
+                keyIndex = labelIndex
+            ) {
                 onTap(label)
             })
         }
@@ -412,26 +550,48 @@ class KeyboardService : InputMethodService() {
         weight: Float,
         highlighted: Boolean = false,
         accentRow: Boolean = false,
+        keyIndex: Int = 0,
         keyColorOverride: Int? = null,
         textColorOverride: Int? = null,
+        functionKey: Boolean = false,
         onTap: () -> Unit
     ): TextView {
         val keyColor = if (keyColorOverride != null) {
             keyColorOverride
         } else if (accentRow) {
-            // Number row: this theme's own distinct colour (v6) —
-            // same colour as in the app theme previews.
+            // Number row: theme's distinct colour (v6), or the user's
+            // DIY number colour (v8) when they picked one.
             DiyPrefs.adjustBrightness(
-                Color.parseColor(Themes.numberRowColorHex(theme)),
+                DiyPrefs.parseColorOr(
+                    diyNumberColor,
+                    Color.parseColor(Themes.numberRowColorHex(theme))
+                ),
                 diyKbBrightness
             )
         } else {
+            // v8 plush: alternating key colours unless the user set
+            // their own DIY key colour.
+            val themeKey = if (theme.keyStyle == "Plush" &&
+                keyIndex % 2 == 1 && theme.altKeyColor.isNotEmpty()
+            ) {
+                theme.altKeyColor
+            } else {
+                theme.keyColor
+            }
             DiyPrefs.adjustBrightness(
-                DiyPrefs.parseColorOr(diyKeyColor, Color.parseColor(theme.keyColor)),
+                DiyPrefs.parseColorOr(diyKeyColor, Color.parseColor(themeKey)),
                 diyKbBrightness
             )
         }
-        val radiusDp = when (diyKeyShape) {
+        val plushLook = diyKeyShape == "Glossy" && theme.keyStyle == "Plush"
+        val numberPlush = accentRow && diyNumberStyle == "Plush"
+        val effectiveShape = if (accentRow && diyNumberStyle != "Theme") {
+            diyNumberStyle
+        } else {
+            diyKeyShape
+        }
+        val radiusDp = if (plushLook || numberPlush) 16
+        else when (effectiveShape) {
             "Square" -> 2
             "Pill" -> 24
             "Rounded" -> 10
@@ -439,7 +599,11 @@ class KeyboardService : InputMethodService() {
         }
         // DIY shape (when changed from Glossy) wins; otherwise the
         // theme's own key look gives generated themes their variety.
-        val look = if (diyKeyShape != "Glossy") diyKeyShape else theme.keyStyle
+        val look = when {
+            accentRow && diyNumberStyle != "Theme" -> diyNumberStyle
+            effectiveShape != "Glossy" -> effectiveShape
+            else -> theme.keyStyle
+        }
         val normal: GradientDrawable = when (look) {
             "Outline" -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -469,6 +633,26 @@ class KeyboardService : InputMethodService() {
                 )
                 setStroke(dp(1), blend(keyColor, Color.WHITE, 0.4f))
             }
+            "Plush" -> GradientDrawable(
+                // Puffy felt key: soft light top, big radius, dashed
+                // stitch border in the theme accent colour.
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(
+                    blend(keyColor, Color.WHITE, 0.65f),
+                    if (highlighted) {
+                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
+                    } else {
+                        keyColor
+                    }
+                )
+            ).apply {
+                cornerRadius = dp(radiusDp).toFloat()
+                setStroke(
+                    dp(2),
+                    blend(Color.parseColor(theme.accent), Color.WHITE, 0.25f),
+                    dp(5).toFloat(), dp(4).toFloat()
+                )
+            }
             else -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(
@@ -493,16 +677,32 @@ class KeyboardService : InputMethodService() {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
             addState(intArrayOf(), normal)
         }
+        val showDeco = plushLook && !accentRow && label.length == 1 &&
+            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
         return TextView(this).apply {
-            text = label
-            textSize = (if (label.length > 3) 14f else 19f) * diyFontScale
+            text = if (showDeco) label + "\n" + theme.keyDeco else label
+            textSize = (if (label.length > 3) 14f else 19f) *
+                diyFontScale * if (showDeco) 0.78f else 1f
+            setLineSpacing(0f, 0.85f)
+            includeFontPadding = false
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
                 if (textColorOverride != null) {
                     textColorOverride
                 } else if (accentRow) {
-                    Color.parseColor(Themes.numberRowTextColorHex(theme))
+                    if (diyNumberColor.isEmpty()) {
+                        Color.parseColor(Themes.numberRowTextColorHex(theme))
+                    } else {
+                        val c = DiyPrefs.parseColorOr(
+                            diyNumberColor, Color.WHITE
+                        )
+                        val lum = (0.299 * Color.red(c) +
+                            0.587 * Color.green(c) +
+                            0.114 * Color.blue(c)) / 255.0
+                        if (lum > 0.62) Color.parseColor("#1F2937")
+                        else Color.WHITE
+                    }
                 } else {
                     DiyPrefs.parseColorOr(
                         diyTextColor, Color.parseColor(theme.keyTextColor)
@@ -519,7 +719,7 @@ class KeyboardService : InputMethodService() {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             }
             setOnClickListener { view ->
-                playClickIfEnabled()
+                playClickIfEnabled(functionKey)
                 spawnEffect(view)
                 onTap()
             }
@@ -527,11 +727,12 @@ class KeyboardService : InputMethodService() {
     }
 
     private fun backspaceKey(theme: ThemeItem, keyTypeface: Typeface): TextView {
-        val view = key("⌫", theme, Typeface.DEFAULT, 54, 1.5f) { deleteOne() }
+        val view = key("⌫", theme, Typeface.DEFAULT, 54, 1.5f, functionKey = true) { deleteOne() }
         // Long-press repeat: delete on press, then keep deleting while held.
         view.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    playClickIfEnabled(functionKey = true)
                     deleteOne()
                     val runnable = object : Runnable {
                         override fun run() {
@@ -626,20 +827,36 @@ class KeyboardService : InputMethodService() {
         }
     }
 
-    private fun playClickIfEnabled() {
+    /** v8: one-shot shift returns to lowercase after one letter. */
+    private fun afterLetterTyped() {
+        if (shiftState == ShiftState.ONE) {
+            shiftState = ShiftState.OFF
+            setInputView(buildKeyboard())
+        }
+    }
+
+    private fun playClickIfEnabled(functionKey: Boolean = false) {
         try {
             val prefs = getSharedPreferences(
                 "stylish_fonts_themes", Context.MODE_PRIVATE
             )
             if (!prefs.getBoolean("sound_animation", true)) return
             // Shared with the DIY Sounds preview so both sound identical.
-            KeyboardSounds.play(this, diySound, diyVolume)
+            KeyboardSounds.play(
+                this,
+                if (functionKey) diySoundFunc else diySoundChar,
+                diyVolume
+            )
         } catch (e: Exception) {
             // Sound is optional.
         }
     }
 
-    /** Typing effect: small emoji floats up from the pressed key. */
+    /**
+     * Typing effect (v8): emoji particles from the pressed key, in the
+     * user's chosen style (Fly Up / Spin Round / Side Slide / Bounce /
+     * Burst), size (50-200%) and amount (1-5 particles).
+     */
     private fun spawnEffect(keyView: View) {
         try {
             val emoji = DiyPrefs.effects
@@ -651,36 +868,66 @@ class KeyboardService : InputMethodService() {
             val frameLocation = IntArray(2)
             keyView.getLocationOnScreen(keyLocation)
             frame.getLocationOnScreen(frameLocation)
-            val particle = TextView(this).apply {
-                text = emoji
-                textSize = 20f
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    leftMargin = keyLocation[0] - frameLocation[0] +
-                        keyView.width / 2 - dp(12)
-                    topMargin = keyLocation[1] - frameLocation[1] - dp(8)
-                }
-            }
-            frame.addView(particle)
-            particle.animate()
-                .translationY(-dp(64).toFloat())
-                .alpha(0f)
-                .setDuration(650)
-                .withEndAction {
-                    try {
-                        frame.removeView(particle)
-                    } catch (e: Exception) {
-                        // View already gone.
+            val effectScale = diyEffectSize / 100f
+            val amount = diyEffectAmount.coerceIn(1, 5)
+            for (i in 0 until amount) {
+                val spread = (i - (amount - 1) / 2f)
+                val particle = TextView(this).apply {
+                    text = emoji
+                    textSize = 20f * effectScale
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply {
+                        leftMargin = keyLocation[0] - frameLocation[0] +
+                            keyView.width / 2 -
+                            dp((12 * effectScale).toInt()) +
+                            dp((spread * 14).toInt())
+                        topMargin = keyLocation[1] - frameLocation[1] - dp(8)
                     }
                 }
-                .start()
+                frame.addView(particle)
+                val rise = dp((64 * effectScale).toInt()).toFloat()
+                val animator = particle.animate()
+                    .alpha(0f)
+                    .setDuration(700)
+                    .withEndAction {
+                        try {
+                            frame.removeView(particle)
+                        } catch (e: Exception) {
+                            // View already gone.
+                        }
+                    }
+                when (diyEffectStyle) {
+                    "Spin Round" -> animator
+                        .translationY(-rise)
+                        .rotation(360f)
+                    "Side Slide" -> animator
+                        .translationX(
+                            dp(90).toFloat() *
+                                if (spread < 0) -1f else 1f
+                        )
+                        .translationY(-rise * 0.35f)
+                    "Bounce" -> animator
+                        .translationY(-rise)
+                        .scaleX(1.35f)
+                        .scaleY(1.35f)
+                        .setInterpolator(
+                            android.view.animation.OvershootInterpolator(2.2f)
+                        )
+                    "Burst" -> animator
+                        .translationX(dp((spread * 46).toInt()).toFloat())
+                        .translationY(-rise * (1f - kotlin.math.abs(spread) * 0.18f))
+                        .scaleX(1.5f)
+                        .scaleY(1.5f)
+                    else -> animator.translationY(-rise) // Fly Up
+                }
+                animator.start()
+            }
         } catch (e: Exception) {
             // Effects are decoration only.
         }
     }
-
 
     // ------------------------------------------- toolbar & panels (v5/v6)
 
@@ -704,12 +951,11 @@ class KeyboardService : InputMethodService() {
         keyTypeface: Typeface,
         highlighted: Boolean = false,
         onTap: () -> Unit
-    ): TextView = key(label, theme, keyTypeface, 32, 1f, highlighted) { onTap() }
+    ): TextView = key(label, theme, keyTypeface, 32, 1f, highlighted, functionKey = true) { onTap() }
         .apply {
-            // v6: compact toolbar (user: it took too much space) —
-            // 36x32dp buttons instead of 46x40dp, still easy to tap.
-            textSize = 14f
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(32)).apply {
+            // v7: compact toolbar — 34x30dp buttons, still easy to tap.
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(30)).apply {
                 setMargins(dp(1), dp(1), dp(1), dp(1))
             }
         }
@@ -766,11 +1012,11 @@ class KeyboardService : InputMethodService() {
             )
             setPadding(dp(8), dp(2), dp(8), dp(2))
             isClickable = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(30), 1f).apply {
                 setMargins(dp(1), dp(1), dp(1), dp(1))
             }
             setOnClickListener {
-                playClickIfEnabled()
+                playClickIfEnabled(functionKey = true)
                 if (clipText.isNotEmpty()) commit(clipText)
             }
         })
@@ -942,7 +1188,8 @@ class KeyboardService : InputMethodService() {
                 } else {
                     blend(tabColor, Color.WHITE, 0.82f)
                 },
-                textColorOverride = if (selected) Color.WHITE else tabColor
+                textColorOverride = if (selected) Color.WHITE else tabColor,
+                functionKey = true
             ) {
                 specialCategory = name
                 setInputView(buildKeyboard())

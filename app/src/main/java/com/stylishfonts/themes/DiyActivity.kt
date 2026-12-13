@@ -57,7 +57,13 @@ class DiyActivity : Activity() {
     private var keyShape: String = "Glossy"
     private var decoEmoji: String = ""
     private var effect: String = "None"
-    private var sound: String = "Click"
+    private var effectSize: Int = 100 // percent 50..200 (v8)
+    private var effectStyle: String = "Fly Up" // v8 animation style
+    private var effectAmount: Int = 1 // v8 particles 1..5
+    private var numberColor: String = "" // v8 "" = theme colour
+    private var numberStyle: String = "Theme" // v8 number key look
+    private var soundChar: String = "Click" // v8 character keys
+    private var soundFunc: String = "Click" // v8 function keys
     private var volume: Int = 50
     private var fontName: String = "Baloo 2"
     private var photoPending: Boolean = false
@@ -66,6 +72,8 @@ class DiyActivity : Activity() {
     private var bgCategory: String = "All"
     private var bgShown: Int = 24
     private var effectsShown: Int = 32
+    private var loadedForTheme: String = ""
+    private var diyMatchedThemeOnLoad: Boolean = false
 
     private val colorBg: Int = Color.parseColor("#F5F1FF")
     private val colorCard: Int = Color.WHITE
@@ -187,23 +195,100 @@ class DiyActivity : Activity() {
     }
 
     private fun loadState() {
-        bgType = prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
-        bgColors = prefs.getString(DiyPrefs.BG_COLORS, "") ?: ""
-        bgBrightness = prefs.getInt(DiyPrefs.BG_BRIGHTNESS, 50)
-        kbBrightness = prefs.getInt(DiyPrefs.KB_BRIGHTNESS, 50)
-        textColor = prefs.getString(DiyPrefs.TEXT_COLOR, "") ?: ""
-        keyColor = prefs.getString(DiyPrefs.KEY_COLOR, "") ?: ""
-        fontSize = prefs.getInt(DiyPrefs.FONT_SIZE, 100)
-        kbHeight = prefs.getInt(DiyPrefs.KB_HEIGHT, 100)
-        keyShape = prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
-        decoEmoji = prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: ""
+        val selectedTheme = theme()
+        // DIY visuals belong to one theme. If another theme was applied
+        // after the last DIY save (or this is an older install with no
+        // theme marker), start DIY from the applied theme exactly.
+        val diyMatchesTheme =
+            prefs.getString(DiyPrefs.THEME_NAME, null) == selectedTheme.name
+        loadedForTheme = selectedTheme.name
+        diyMatchedThemeOnLoad = diyMatchesTheme
+        bgType = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
+        } else {
+            "theme"
+        }
+        bgColors = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_COLORS, "") ?: ""
+        } else {
+            ""
+        }
+        bgBrightness = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.BG_BRIGHTNESS, 50)
+        } else {
+            50
+        }
+        kbBrightness = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.KB_BRIGHTNESS, 50)
+        } else {
+            50
+        }
+        textColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.TEXT_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        keyColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.KEY_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        fontSize = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.FONT_SIZE, 100)
+        } else {
+            100
+        }
+        kbHeight = if (diyMatchesTheme) {
+            prefs.getInt(DiyPrefs.KB_HEIGHT, 100)
+        } else {
+            100
+        }
+        keyShape = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.KEY_SHAPE, "Glossy") ?: "Glossy"
+        } else {
+            "Glossy"
+        }
+        decoEmoji = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: ""
+        } else {
+            ""
+        }
         effect = prefs.getString(DiyPrefs.EFFECT, "None") ?: "None"
-        sound = prefs.getString(DiyPrefs.SOUND, "Click") ?: "Click"
+        effectSize = prefs.getInt(DiyPrefs.EFFECT_SIZE, 100).coerceIn(50, 200)
+        effectStyle = prefs.getString(DiyPrefs.EFFECT_STYLE, "Fly Up")
+            ?: "Fly Up"
+        effectAmount = prefs.getInt(DiyPrefs.EFFECT_AMOUNT, 1).coerceIn(1, 5)
+        numberColor = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.NUMBER_COLOR, "") ?: ""
+        } else {
+            ""
+        }
+        numberStyle = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.NUMBER_STYLE, "Theme") ?: "Theme"
+        } else {
+            "Theme"
+        }
+        // Migrate the old single sound to both pickers (v8 split).
+        val legacySound = prefs.getString(DiyPrefs.SOUND, "Click") ?: "Click"
+        soundChar = prefs.getString(DiyPrefs.SOUND_CHAR, null) ?: legacySound
+        soundFunc = prefs.getString(DiyPrefs.SOUND_FUNC, null) ?: legacySound
         volume = prefs.getInt(DiyPrefs.VOLUME, 50)
-        bgDeco = prefs.getString(DiyPrefs.BG_DECO, "") ?: ""
-        bgName = prefs.getString(DiyPrefs.BG_NAME, "") ?: ""
-        fontName = prefs.getString("selected_keyboard_font", null)
-            ?: Themes.byName(prefs.getString("selected_theme", null)).font
+        bgDeco = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_DECO, "") ?: ""
+        } else {
+            ""
+        }
+        bgName = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_NAME, "") ?: ""
+        } else {
+            ""
+        }
+        fontName = if (diyMatchesTheme) {
+            prefs.getString("selected_keyboard_font", null)
+                ?: selectedTheme.font
+        } else {
+            selectedTheme.font
+        }
     }
 
     private fun save() {
@@ -215,7 +300,8 @@ class DiyActivity : Activity() {
                     pending.delete()
                 }
             }
-            prefs.edit()
+            val editor = prefs.edit()
+                .putString(DiyPrefs.THEME_NAME, loadedForTheme)
                 .putString(DiyPrefs.BG_TYPE, bgType)
                 .putString(DiyPrefs.BG_COLORS, bgColors)
                 .putString(DiyPrefs.BG_DECO, bgDeco)
@@ -230,10 +316,20 @@ class DiyActivity : Activity() {
                 .putString(DiyPrefs.KEY_SHAPE, keyShape)
                 .putString(DiyPrefs.DECO_EMOJI, decoEmoji)
                 .putString(DiyPrefs.EFFECT, effect)
-                .putString(DiyPrefs.SOUND, sound)
+                .putInt(DiyPrefs.EFFECT_SIZE, effectSize)
+                .putString(DiyPrefs.EFFECT_STYLE, effectStyle)
+                .putInt(DiyPrefs.EFFECT_AMOUNT, effectAmount)
+                .putString(DiyPrefs.NUMBER_COLOR, numberColor)
+                .putString(DiyPrefs.NUMBER_STYLE, numberStyle)
+                .putString(DiyPrefs.SOUND, soundChar)
+                .putString(DiyPrefs.SOUND_CHAR, soundChar)
+                .putString(DiyPrefs.SOUND_FUNC, soundFunc)
                 .putInt(DiyPrefs.VOLUME, volume)
                 .putString("selected_keyboard_font", fontName)
-                .apply()
+            if (!diyMatchedThemeOnLoad) {
+                editor.putString(DiyPrefs.UNICODE_STYLE, "")
+            }
+            editor.apply()
             Toast.makeText(
                 this,
                 "DIY keyboard saved 💜 Open any app and type!",
@@ -328,8 +424,11 @@ class DiyActivity : Activity() {
         val numRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        for (digit in "1234567890") {
-            numRow.addView(previewKey(digit.toString(), theme, 1f, accentRow = true))
+        for ((digitIndex, digit) in "1234567890".withIndex()) {
+            numRow.addView(previewKey(
+                digit.toString(), theme, 1f, accentRow = true,
+                keyIndex = digitIndex
+            ))
         }
         box.addView(numRow)
         val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
@@ -337,8 +436,10 @@ class DiyActivity : Activity() {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            for (ch in row) {
-                rowLayout.addView(previewKey(ch.toString(), theme, 1f))
+            for ((chIndex, ch) in row.withIndex()) {
+                rowLayout.addView(previewKey(
+                    ch.toString(), theme, 1f, keyIndex = chIndex
+                ))
             }
             box.addView(rowLayout)
         }
@@ -351,6 +452,36 @@ class DiyActivity : Activity() {
         bottom.addView(previewKey("⌫", theme, 1.5f))
         box.addView(bottom)
         previewBox.addView(box)
+        // v8 plush mascot at the preview corner, like the reference.
+        if (theme.mascot.isNotEmpty()) {
+            previewBox.addView(TextView(this).apply {
+                text = theme.mascot
+                textSize = 36f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.BOTTOM or Gravity.END
+                    setMargins(0, 0, dp(2), 0)
+                }
+            })
+        }
+        // v8 effect-size sample so the slider result is visible here.
+        val effectEmoji = DiyPrefs.effects
+            .firstOrNull { it.first == effect }?.second
+        if (effect != "None" && effectEmoji != null) {
+            previewBox.addView(TextView(this).apply {
+                text = effectEmoji
+                textSize = 20f * effectSize / 100f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    setMargins(dp(10), dp(2), 0, 0)
+                }
+            })
+        }
     }
 
     private fun themeGradient(theme: ThemeItem): GradientDrawable =
@@ -373,28 +504,46 @@ class DiyActivity : Activity() {
         label: String,
         theme: ThemeItem,
         weight: Float,
-        accentRow: Boolean = false
+        accentRow: Boolean = false,
+        keyIndex: Int = 0
     ): TextView {
+        val plushLook = keyShape == "Glossy" && theme.keyStyle == "Plush"
+        val numberPlush = accentRow && numberStyle == "Plush"
         val baseKey = if (accentRow) {
-            // v6: this theme's own number-row colour, matching the
-            // theme previews and the real keyboard.
+            // v6 theme colour by default; v8 DIY number colour wins.
             DiyPrefs.adjustBrightness(
-                Color.parseColor(Themes.numberRowColorHex(theme)),
+                DiyPrefs.parseColorOr(
+                    numberColor,
+                    Color.parseColor(Themes.numberRowColorHex(theme))
+                ),
                 kbBrightness
             )
         } else {
+            val themeKey = if (plushLook && keyIndex % 2 == 1 &&
+                theme.altKeyColor.isNotEmpty()
+            ) {
+                theme.altKeyColor
+            } else {
+                theme.keyColor
+            }
             DiyPrefs.adjustBrightness(
-                DiyPrefs.parseColorOr(keyColor, Color.parseColor(theme.keyColor)),
+                DiyPrefs.parseColorOr(keyColor, Color.parseColor(themeKey)),
                 kbBrightness
             )
         }
-        val radius = when (keyShape) {
+        val effectiveShape = if (accentRow && numberStyle != "Theme") {
+            numberStyle
+        } else {
+            keyShape
+        }
+        val radius = if (plushLook || numberPlush) dp(14).toFloat()
+        else when (effectiveShape) {
             "Square" -> dp(2).toFloat()
             "Pill" -> dp(24).toFloat()
             "Rounded" -> dp(10).toFloat()
             else -> dp(8).toFloat()
         }
-        val bg = when (keyShape) {
+        val bg = when (effectiveShape) {
             "Outline" -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = radius
@@ -408,21 +557,48 @@ class DiyActivity : Activity() {
             }
             else -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(DiyPrefs.blend(baseKey, Color.WHITE, 0.55f), baseKey)
+                intArrayOf(
+                    DiyPrefs.blend(baseKey, Color.WHITE, if (plushLook || numberPlush) 0.65f else 0.55f),
+                    baseKey
+                )
             ).apply {
                 cornerRadius = radius
-                setStroke(dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f))
+                if (plushLook || numberPlush) {
+                    // Dashed stitch border, felt-toy style.
+                    setStroke(
+                        dp(2),
+                        DiyPrefs.blend(
+                            Color.parseColor(theme.accent), Color.WHITE, 0.25f
+                        ),
+                        dp(4).toFloat(), dp(3).toFloat()
+                    )
+                } else {
+                    setStroke(dp(1), DiyPrefs.blend(baseKey, Color.BLACK, 0.18f))
+                }
             }
         }
         val height = (30 * kbHeight / 100).coerceIn(20, 44)
+        val showDeco = plushLook && !accentRow && label.length == 1 &&
+            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
         return TextView(this).apply {
-            text = label
-            textSize = (if (label.length > 3) 11f else 14f) * fontSize / 100f
+            text = if (showDeco) label + "\n" + theme.keyDeco else label
+            textSize = (if (label.length > 3) 11f else 14f) *
+                fontSize / 100f * if (showDeco) 0.8f else 1f
+            setLineSpacing(0f, 0.85f)
             gravity = Gravity.CENTER
             typeface = typefaceFor(fontName)
             setTextColor(
                 if (accentRow) {
-                    Color.parseColor(Themes.numberRowTextColorHex(theme))
+                    if (numberColor.isEmpty()) {
+                        Color.parseColor(Themes.numberRowTextColorHex(theme))
+                    } else {
+                        val c = DiyPrefs.parseColorOr(numberColor, Color.WHITE)
+                        val lum = (0.299 * Color.red(c) +
+                            0.587 * Color.green(c) +
+                            0.114 * Color.blue(c)) / 255.0
+                        if (lum > 0.62) Color.parseColor("#1F2937")
+                        else Color.WHITE
+                    }
                 } else {
                     DiyPrefs.parseColorOr(
                         textColor, Color.parseColor(theme.keyTextColor)
@@ -430,7 +606,7 @@ class DiyActivity : Activity() {
                 }
             )
             background = bg
-            maxLines = 1
+            maxLines = 2
             includeFontPadding = false
             layoutParams = LinearLayout.LayoutParams(0, dp(height), weight).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
@@ -706,6 +882,31 @@ class DiyActivity : Activity() {
         tabContent.addView(colorPalette(keyColor) {
             keyColor = it; refreshPreview(); refreshTabContent()
         })
+        // v8: number-row colour + number key style (user request).
+        tabContent.addView(sectionTitle("Number Row Color"))
+        tabContent.addView(colorPalette(numberColor) {
+            numberColor = it; refreshPreview(); refreshTabContent()
+        })
+        tabContent.addView(sectionTitle("Number Key Style"))
+        var ni = 0
+        while (ni < DiyPrefs.numberStyles.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 4) {
+                if (ni + j < DiyPrefs.numberStyles.size) {
+                    val style = DiyPrefs.numberStyles[ni + j]
+                    row.addView(optionCard(
+                        "7\n" + style, numberStyle == style, 1f
+                    ) {
+                        numberStyle = style
+                        refreshPreview(); refreshTabContent()
+                    })
+                }
+            }
+            tabContent.addView(row)
+            ni += 4
+        }
     }
 
     private fun buildIcons() {
@@ -808,8 +1009,31 @@ class DiyActivity : Activity() {
         tabContent.addView(sectionTitle(
             "Choose an effect for your keyboard! (${DiyPrefs.effects.size} effects)"
         ))
+        // v8: typing-effect size control (bigger / smaller).
+        tabContent.addView(sliderRow("Effect size", effectSize, 50, 200) {
+            effectSize = it
+            refreshPreview()
+        })
+        tabContent.addView(sliderRow("Effect amount", effectAmount, 1, 5) {
+            effectAmount = it
+            refreshPreview()
+        })
+        tabContent.addView(sectionTitle("Effect style — how it moves"))
+        val styleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        for ((styleName, styleIcon) in DiyPrefs.effectStyles) {
+            styleRow.addView(optionCard(
+                styleIcon + "\n" + styleName,
+                effectStyle == styleName, 1f
+            ) {
+                effectStyle = styleName
+                refreshPreview(); refreshTabContent()
+            })
+        }
+        tabContent.addView(styleRow)
         tabContent.addView(TextView(this).apply {
-            text = "The effect floats up from the key while you type."
+            text = "The effect plays from the key while you type, in the style above."
             textSize = 13f
             setTextColor(colorMuted)
             setPadding(dp(2), 0, dp(2), dp(8))
@@ -824,7 +1048,7 @@ class DiyActivity : Activity() {
                 if (i + j < shown.size) {
                     val (name, icon) = shown[i + j]
                     row.addView(optionCard(icon + "\n" + name, effect == name, 1f) {
-                        effect = name; refreshTabContent()
+                        effect = name; refreshPreview(); refreshTabContent()
                     })
                 } else {
                     row.addView(View(this).apply {
@@ -857,10 +1081,30 @@ class DiyActivity : Activity() {
     }
 
     private fun buildSounds() {
-        tabContent.addView(sectionTitle("Choose a sound for your keyboard!"))
+        tabContent.addView(sectionTitle(
+            "Choose sounds for your keyboard! (${DiyPrefs.sounds.size} sounds)"
+        ))
         tabContent.addView(sliderRow("Volume", volume, 0, 100) {
             volume = it
         })
+        // v8: character keys and function keys have separate sounds.
+        tabContent.addView(sectionTitle("Character Keys Sound (letters, numbers)"))
+        buildSoundGrid(soundChar) { picked ->
+            soundChar = picked
+            KeyboardSounds.play(this, picked, volume)
+            refreshTabContent()
+        }
+        tabContent.addView(sectionTitle(
+            "Function Keys Sound (shift, delete, space, enter)"
+        ))
+        buildSoundGrid(soundFunc) { picked ->
+            soundFunc = picked
+            KeyboardSounds.play(this, picked, volume)
+            refreshTabContent()
+        }
+    }
+
+    private fun buildSoundGrid(selected: String, onPick: (String) -> Unit) {
         var i = 0
         while (i < DiyPrefs.sounds.size) {
             val row = LinearLayout(this).apply {
@@ -869,22 +1113,18 @@ class DiyActivity : Activity() {
             for (j in 0 until 3) {
                 if (i + j < DiyPrefs.sounds.size) {
                     val (name, icon) = DiyPrefs.sounds[i + j]
-                    row.addView(optionCard(icon + "\n" + name, sound == name, 1f) {
-                        sound = name
-                        previewSound()
-                        refreshTabContent()
+                    row.addView(optionCard(icon + "\n" + name, selected == name, 1f) {
+                        onPick(name)
+                    })
+                } else {
+                    row.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(64), 1f)
                     })
                 }
             }
             tabContent.addView(row)
             i += 3
         }
-    }
-
-    private fun previewSound() {
-        // Play the tapped option itself (shared with the real keyboard),
-        // so each sound can be checked before applying it.
-        KeyboardSounds.play(this, sound, volume)
     }
 
     // -------------------------------------------------------------- Photo

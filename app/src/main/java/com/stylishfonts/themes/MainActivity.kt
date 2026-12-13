@@ -125,9 +125,16 @@ class MainActivity : Activity() {
         return loaded
     }
 
-    private fun selectedKeyboardFontName(): String =
-        prefs.getString("selected_keyboard_font", null)
-            ?: KeyboardFonts.all.first().name
+    private fun selectedKeyboardFontName(): String {
+        val theme = Themes.byName(prefs.getString("selected_theme", null))
+        return if (
+            prefs.getString(DiyPrefs.THEME_NAME, null) == theme.name
+        ) {
+            prefs.getString("selected_keyboard_font", null) ?: theme.font
+        } else {
+            theme.font
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -471,7 +478,7 @@ class MainActivity : Activity() {
     }
 
 
-    /** Batched theme grid (v5, 400 themes): renders 24 at a time so the
+    /** Batched theme grid (450 themes): renders 24 at a time so the
      *  tab stays smooth; Load more appends the next batch. */
     private fun updateThemesGrid() {
         val grid = themesGrid ?: return
@@ -527,7 +534,7 @@ class MainActivity : Activity() {
         val selected = selectedThemeName() == theme.name
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(7), dp(7), dp(7), dp(7))
             background = roundedBg(
                 colorCard, 16,
                 strokeColor = if (selected) colorAccent else null,
@@ -536,11 +543,11 @@ class MainActivity : Activity() {
             elevation = dp(3).toFloat()
             setOnClickListener { showThemeDialog(theme) }
         }
-        // Varied heights give the grid a masonry feel like the reference.
-        val variant = (theme.name.hashCode() and 0x7fffffff) % 3
+        // v8: wider, shorter, keyboard-shaped preview (user: tall
+        // cards did not look like a keyboard). Same height for all.
         val previewFrame = FrameLayout(this)
         previewFrame.addView(
-            keyboardPreview(theme, keyTextSize = 8f, keyHeightDp = 20 + variant * 3)
+            keyboardPreview(theme, keyTextSize = 7.5f, keyHeightDp = 15)
         )
         if (selected) {
             previewFrame.addView(TextView(this).apply {
@@ -630,20 +637,23 @@ class MainActivity : Activity() {
                 Color.parseColor(theme.bgEnd),
                 Color.parseColor(theme.accent)
             )
-        ).apply { cornerRadius = dp(16).toFloat() }
+        ).apply {
+            cornerRadius = dp(if (theme.keyStyle == "Plush") 22 else 16).toFloat()
+        }
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = bg
-            setPadding(dp(8), dp(6), dp(8), dp(8))
+            setPadding(dp(6), dp(4), dp(6), dp(6))
             elevation = dp(2).toFloat()
         }
         // Decoration strip on top (theme emoji art).
         box.addView(TextView(this).apply {
             text = theme.decorations
-            textSize = keyTextSize + 4f
+            textSize = keyTextSize + 3f
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(4))
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(2))
         })
         val keyTypeface = typefaceFor(theme.font)
         // Number row 1-0 on top, this theme's own colour (v6) — the
@@ -651,11 +661,11 @@ class MainActivity : Activity() {
         val numRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
-        for (digit in "1234567890") {
+        for ((digitIndex, digit) in "1234567890".withIndex()) {
             numRow.addView(keyView(
                 digit.toString(), theme, keyTextSize + 1f,
                 (keyHeightDp * 0.8f).toInt().coerceAtLeast(14), 1f,
-                keyTypeface, accentRow = true
+                keyTypeface, accentRow = true, keyIndex = digitIndex
             ))
         }
         box.addView(numRow)
@@ -664,9 +674,10 @@ class MainActivity : Activity() {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
-            for (ch in row) {
+            for ((chIndex, ch) in row.withIndex()) {
                 rowLayout.addView(keyView(
-                    ch.toString(), theme, keyTextSize, keyHeightDp, 1f, keyTypeface
+                    ch.toString(), theme, keyTextSize, keyHeightDp, 1f,
+                    keyTypeface, keyIndex = chIndex
                 ))
             }
             box.addView(rowLayout)
@@ -696,6 +707,20 @@ class MainActivity : Activity() {
             Gravity.BOTTOM or Gravity.START,
             Gravity.BOTTOM or Gravity.END
         )
+        // v8 plush mascot at the bottom corner, like the reference.
+        if (theme.mascot.isNotEmpty()) {
+            frame.addView(TextView(this).apply {
+                text = theme.mascot
+                textSize = keyTextSize + 15f
+                layoutParams = FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    gravity = Gravity.BOTTOM or Gravity.END
+                    setMargins(0, 0, dp(2), 0)
+                }
+            })
+        }
         for ((index, cornerGravity) in gravities.withIndex()) {
             if (decoItems.isEmpty()) break
             frame.addView(TextView(this).apply {
@@ -722,10 +747,15 @@ class MainActivity : Activity() {
         heightDp: Int,
         weight: Float,
         keyTypeface: Typeface,
-        accentRow: Boolean = false
+        accentRow: Boolean = false,
+        keyIndex: Int = 0
     ): TextView {
+        val plush = theme.keyStyle == "Plush"
         val keyColor = if (accentRow) {
             Color.parseColor(Themes.numberRowColorHex(theme))
+        } else if (plush && keyIndex % 2 == 1 && theme.altKeyColor.isNotEmpty()) {
+            // v8 plush: alternating key colours, like the reference.
+            Color.parseColor(theme.altKeyColor)
         } else {
             Color.parseColor(theme.keyColor)
         }
@@ -753,6 +783,18 @@ class MainActivity : Activity() {
                 )
                 setStroke(dp(1), blend(keyColor, Color.WHITE, 0.4f))
             }
+            "Plush" -> GradientDrawable(
+                // Puffy felt key: soft light top, big radius, dashed
+                // stitch border in the theme accent colour.
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(blend(keyColor, Color.WHITE, 0.65f), keyColor)
+            ).apply {
+                cornerRadius = dp(13).toFloat()
+                setStroke(
+                    dp(2), blend(Color.parseColor(theme.accent), Color.WHITE, 0.25f),
+                    dp(4).toFloat(), dp(3).toFloat()
+                )
+            }
             else -> GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(blend(keyColor, Color.WHITE, 0.55f), keyColor)
@@ -761,9 +803,13 @@ class MainActivity : Activity() {
                 setStroke(dp(1), blend(keyColor, Color.BLACK, 0.18f))
             }
         }
+        val showDeco = plush && !accentRow && label.length == 1 &&
+            keyIndex % 3 == 1 && theme.keyDeco.isNotEmpty()
         return TextView(this).apply {
-            text = label
-            this.textSize = textSize
+            text = if (showDeco) label + "\n" + theme.keyDeco else label
+            this.textSize = if (showDeco) textSize * 0.82f else textSize
+            setLineSpacing(0f, 0.85f)
+            includeFontPadding = false
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
@@ -778,7 +824,7 @@ class MainActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
             elevation = dp(1).toFloat()
             layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+                setMargins(dp(1), dp(1), dp(1), dp(1))
             }
         }
     }
@@ -814,10 +860,12 @@ class MainActivity : Activity() {
             .setView(view)
             .setPositiveButton("Apply theme") { _, _ ->
                 run {
-                    prefs.edit()
-                        .putString("selected_theme", theme.name)
-                        .putString("selected_keyboard_font", theme.font)
-                        .apply()
+                    DiyPrefs.resetVisualForTheme(
+                        prefs.edit()
+                            .putString("selected_theme", theme.name)
+                            .putString("selected_keyboard_font", theme.font),
+                        theme.name
+                    ).apply()
                     refreshContent()
                     if (isKeyboardActive()) {
                         Toast.makeText(
@@ -936,7 +984,22 @@ class MainActivity : Activity() {
             }
             elevation = dp(1).toFloat()
             setOnClickListener {
-                prefs.edit().putString("selected_keyboard_font", font.name).apply()
+                val theme = Themes.byName(
+                    prefs.getString("selected_theme", null)
+                )
+                if (
+                    prefs.getString(DiyPrefs.THEME_NAME, null) == theme.name
+                ) {
+                    prefs.edit()
+                        .putString("selected_keyboard_font", font.name)
+                        .apply()
+                } else {
+                    DiyPrefs.resetVisualForTheme(
+                        prefs.edit()
+                            .putString("selected_keyboard_font", font.name),
+                        theme.name
+                    ).apply()
+                }
                 Toast.makeText(
                     this@MainActivity,
                     font.name + " selected 💜 Open any app and type — " +

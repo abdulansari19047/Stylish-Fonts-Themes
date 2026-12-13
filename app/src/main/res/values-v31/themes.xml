@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ splash screen background (brand lavender). -->
+    <style name="Theme.StylishFontsThemes.Splash" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#F5F1FF</item>
+        <item name="android:navigationBarColor">#F5F1FF</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:windowSplashScreenBackground">#F5F1FF</item>
+    </style>
+</resources>

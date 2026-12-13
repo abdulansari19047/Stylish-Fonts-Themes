@@ -31,9 +31,44 @@ object DiyPrefs {
     const val KEY_SHAPE = "diy_key_shape" // Glossy/Rounded/Square/Pill/Outline/Flat
     const val DECO_EMOJI = "diy_deco_emoji" // "" = theme emoji
     const val EFFECT = "diy_effect" // None/Hearts/Stars/Sparkles/Bubbles/Flowers
-    const val SOUND = "diy_sound" // None/Click/Pop/Piano/Water/Bird/Camera
+    const val EFFECT_SIZE = "diy_effect_size" // percent 50..200, default 100 (v8)
+    const val EFFECT_STYLE = "diy_effect_style" // Fly Up/Spin Round/... (v8)
+    const val EFFECT_AMOUNT = "diy_effect_amount" // 1..5 particles (v8)
+    const val NUMBER_COLOR = "diy_number_color" // "" = theme colour (v8)
+    const val NUMBER_STYLE = "diy_number_style" // Theme/Glossy/... (v8)
+    const val SOUND = "diy_sound" // legacy single sound (pre-v8)
+    const val SOUND_CHAR = "diy_sound_char" // character keys (v8)
+    const val SOUND_FUNC = "diy_sound_func" // function keys (v8)
     const val VOLUME = "diy_volume" // 0..100, default 50
     const val UNICODE_STYLE = "diy_unicode_style" // "" = normal typing
+    const val THEME_NAME = "diy_theme_name" // theme these DIY visuals belong to
+
+    /**
+     * Applying a theme starts from that exact theme. Clear every saved
+     * DIY visual override so an older DIY background/key colour cannot
+     * cover the newly applied theme in DIY or on the real keyboard.
+     * Sound, effect and volume preferences are intentionally preserved.
+     */
+    fun resetVisualForTheme(
+        editor: SharedPreferences.Editor,
+        themeName: String
+    ): SharedPreferences.Editor = editor
+        .putString(THEME_NAME, themeName)
+        .putString(BG_TYPE, "theme")
+        .putString(BG_COLORS, "")
+        .putString(BG_DECO, "")
+        .putString(BG_NAME, "")
+        .putInt(BG_BRIGHTNESS, 50)
+        .putInt(KB_BRIGHTNESS, 50)
+        .putString(TEXT_COLOR, "")
+        .putString(KEY_COLOR, "")
+        .putInt(FONT_SIZE, 100)
+        .putInt(KB_HEIGHT, 100)
+        .putString(KEY_SHAPE, "Glossy")
+        .putString(DECO_EMOJI, "")
+        .putString(NUMBER_COLOR, "")
+        .putString(NUMBER_STYLE, "Theme")
+        .putString(UNICODE_STYLE, "")
 
     const val PHOTO_FILE = "diy_background_photo.jpg"
 
@@ -179,9 +214,33 @@ object DiyPrefs {
         "Smiling Hearts" to "🥰"
     )
 
+    // v8: 35 typing sounds (user request: total 30-35). Every option
+    // previews on tap in DIY and sounds different (KeyboardSounds maps
+    // each name to its own tone + length).
     val sounds: List<Pair<String, String>> = listOf(
-        "None" to "🚫", "Click" to "⌨️", "Pop" to "💧", "Piano" to "🎹",
-        "Water" to "💧", "Bird" to "🐦", "Camera" to "📷"
+        "None" to "🚫", "Click" to "⌨️", "Pop" to "🎈", "Piano" to "🎹",
+        "Water" to "💧", "Bird" to "🐦", "Camera" to "📷",
+        "Guitar" to "🎸", "Drum" to "🥁", "Bell" to "🔔",
+        "Chime" to "🎐", "Bubble" to "💭", "Whistle" to "🎵",
+        "Cat" to "🐱", "Dog" to "🐶", "Duck" to "🦆", "Frog" to "🐸",
+        "Clock" to "🕐", "Coins" to "🪙", "Magic" to "🪄",
+        "Sparkle" to "✨", "Laser" to "⚡", "Robot" to "🤖",
+        "Retro" to "🕹️", "Arcade" to "🎮", "Typewriter" to "⌨️",
+        "Soft Tap" to "☁️", "Deep Tap" to "🥁", "High Tap" to "🔺",
+        "Marimba" to "🎶", "Xylophone" to "🎼", "Flute" to "🎋",
+        "Harp" to "🎻", "Trumpet" to "🎺", "Violin" to "🎻"
+    )
+
+    /** v8: how the typing effect moves (user: fly / spin / side...). */
+    val effectStyles: List<Pair<String, String>> = listOf(
+        "Fly Up" to "⬆️", "Spin Round" to "🌀", "Side Slide" to "➡️",
+        "Bounce" to "🏀", "Burst" to "💥"
+    )
+
+    /** v8: number-row key look choices ("Theme" = theme's own look). */
+    val numberStyles: List<String> = listOf(
+        "Theme", "Glossy", "Plush", "Rounded", "Square", "Pill",
+        "Outline", "Flat"
     )
 
     val decoEmojis: List<String> = listOf(
