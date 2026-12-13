@@ -60,6 +60,24 @@ it!in listOf("↭", "↮", "↯", "↰", "↱", "↲", "↳", "↴", "↵")
 )
 
 /** Bottom-tab icons like the reference panel. */
+/**
+ * v6: one distinct attractive colour per category tab (user request
+ * 2026-12-13 — tabs all looked the same; each must look like its own
+ * tool). KeyboardService tints unselected tabs pale and shows the
+ * selected tab in the full colour.
+ */
+val categoryColors: Map<String, String> = mapOf(
+"Recent" to "#F59E0B",
+"Special" to "#7C3AED",
+"Game" to "#16A34A",
+"Number" to "#2563EB",
+"Arrow" to "#DC2626",
+"Music" to "#DB2777",
+"Tick" to "#059669",
+"Currency" to "#D97706",
+"Other" to "#0891B2"
+)
+
 val categoryIcons: Map<String, String> = mapOf(
 "Recent" to "🕘",
 "Special" to "✦",

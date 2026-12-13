@@ -3,7 +3,6 @@ package com.stylishfonts.themes
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.LightingColorFilter
@@ -40,7 +39,7 @@ import java.io.File
  */
 class KeyboardService : InputMethodService() {
 
-    private enum class Page { LETTERS, SYMBOLS, EMOJI, STYLES, CLIPBOARD, SPECIAL }
+    private enum class Page { LETTERS, SYMBOLS, EMOJI, STYLES, SPECIAL }
 
     private var page: Page = Page.LETTERS
     private var shifted: Boolean = false
@@ -108,8 +107,8 @@ class KeyboardService : InputMethodService() {
             setPadding(dp(6), dp(4), dp(6), dp(8))
         }
         root.background = keyboardBackground(theme, bgType, bgBrightness, prefs)
-        // v5 top toolbar (like reference): Aa | clipboard | trash |
-        // copied-text strip | special characters | home. Sits ABOVE the
+        // v6 compact top toolbar: Aa | clear-copied-text |
+        // copied-text strip | special characters. Sits ABOVE the
         // number row; Font Style entry is at the top, not below.
         root.addView(toolbar(theme, keyTypeface, prefs))
         // Theme / scenic-background decoration strip.
@@ -130,7 +129,8 @@ class KeyboardService : InputMethodService() {
         when (page) {
             Page.LETTERS -> {
                 if (numberRow) {
-                    // Distinct colour row (theme accent), like reference.
+                    // Distinct per-theme colour row (v6), like reference;
+                    // matches the number row in the app theme previews.
                     val numRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                     }
@@ -238,9 +238,6 @@ class KeyboardService : InputMethodService() {
                 }
                 root.addView(panelScroll(panel))
             }
-            Page.CLIPBOARD -> {
-                root.addView(clipboardPanel(theme, keyTypeface, prefs))
-            }
             Page.SPECIAL -> {
                 root.addView(specialPanel(theme, keyTypeface, prefs))
             }
@@ -284,19 +281,13 @@ class KeyboardService : InputMethodService() {
         bottom.addView(key("🌐", theme, Typeface.DEFAULT, 54, 1.2f) {
             switchKeyboard()
         })
-        bottom.addView(key(
-            if (page == Page.STYLES) "ABC" else "Aa",
-            theme, keyTypeface, 54, 1.2f,
-            highlighted = diyUnicodeStyle.isNotEmpty()
-        ) {
-            page = if (page == Page.STYLES) Page.LETTERS else Page.STYLES
-            setInputView(buildKeyboard())
-        })
+        // v6: no Aa key in the bottom row any more (user request) —
+        // Aa lives only in the top toolbar; spacebar takes the space.
         val deco = (prefs.getString(DiyPrefs.DECO_EMOJI, "") ?: "")
             .ifEmpty { theme.emoji }
         bottom.addView(key(
             deco + "  space  " + deco,
-            theme, keyTypeface, 54, 3.4f
+            theme, keyTypeface, 54, 4.6f
         ) { commit(" ") })
         bottom.addView(key(".", theme, keyTypeface, 54, 1f) { commit(".") })
         bottom.addView(key("⏎", theme, Typeface.DEFAULT, 54, 1.6f) {
@@ -421,15 +412,17 @@ class KeyboardService : InputMethodService() {
         weight: Float,
         highlighted: Boolean = false,
         accentRow: Boolean = false,
+        keyColorOverride: Int? = null,
+        textColorOverride: Int? = null,
         onTap: () -> Unit
     ): TextView {
-        val keyColor = if (accentRow) {
-            // Number row: distinct theme-accent colour, darker than letters.
+        val keyColor = if (keyColorOverride != null) {
+            keyColorOverride
+        } else if (accentRow) {
+            // Number row: this theme's own distinct colour (v6) —
+            // same colour as in the app theme previews.
             DiyPrefs.adjustBrightness(
-                blend(
-                    Color.parseColor(theme.accent),
-                    Color.BLACK, 0.22f
-                ),
+                Color.parseColor(Themes.numberRowColorHex(theme)),
                 diyKbBrightness
             )
         } else {
@@ -506,8 +499,10 @@ class KeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (accentRow) {
-                    Color.WHITE
+                if (textColorOverride != null) {
+                    textColorOverride
+                } else if (accentRow) {
+                    Color.parseColor(Themes.numberRowTextColorHex(theme))
                 } else {
                     DiyPrefs.parseColorOr(
                         diyTextColor, Color.parseColor(theme.keyTextColor)
@@ -687,7 +682,7 @@ class KeyboardService : InputMethodService() {
     }
 
 
-    // ------------------------------------------------- v5 toolbar & panels
+    // ------------------------------------------- toolbar & panels (v5/v6)
 
     private fun panelScroll(content: View): ScrollView = ScrollView(this).apply {
         layoutParams = LinearLayout.LayoutParams(
@@ -709,11 +704,13 @@ class KeyboardService : InputMethodService() {
         keyTypeface: Typeface,
         highlighted: Boolean = false,
         onTap: () -> Unit
-    ): TextView = key(label, theme, keyTypeface, 40, 1f, highlighted) { onTap() }
+    ): TextView = key(label, theme, keyTypeface, 32, 1f, highlighted) { onTap() }
         .apply {
-            textSize = 16f
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(40)).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+            // v6: compact toolbar (user: it took too much space) —
+            // 36x32dp buttons instead of 46x40dp, still easy to tap.
+            textSize = 14f
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(32)).apply {
+                setMargins(dp(1), dp(1), dp(1), dp(1))
             }
         }
 
@@ -734,25 +731,31 @@ class KeyboardService : InputMethodService() {
             page = if (page == Page.STYLES) Page.LETTERS else Page.STYLES
             setInputView(buildKeyboard())
         })
-        bar.addView(toolbarButton(
-            "📋", theme, Typeface.DEFAULT,
-            highlighted = page == Page.CLIPBOARD
-        ) {
-            page = if (page == Page.CLIPBOARD) Page.LETTERS else Page.CLIPBOARD
+        // v6: clipboard/trash/home icons removed (user request). This
+        // clear button deletes the shown copied text so the strip goes
+        // empty and stays empty until something new is copied.
+        bar.addView(toolbarButton("✕", theme, Typeface.DEFAULT) {
+            clearCopiedText(prefs)
             setInputView(buildKeyboard())
         })
-        bar.addView(toolbarButton("🗑", theme, Typeface.DEFAULT) {
-            deleteWord()
-        })
         // Copied-text strip: shows current clipboard, tap pastes it.
-        val clipText = currentClipText()
+        // After the user clears it (✕), the same text must not show
+        // again; only a newly copied text appears.
+        val clearedText = prefs.getString("clip_cleared_text", "") ?: ""
+        val rawClip = currentClipText()
+        if (rawClip.isEmpty() && clearedText.isNotEmpty()) {
+            // Clipboard really is empty now, so forget the marker:
+            // copying the same text again later must show it again.
+            prefs.edit().remove("clip_cleared_text").apply()
+        }
+        val clipText = if (rawClip == clearedText) "" else rawClip
         bar.addView(TextView(this).apply {
             text = if (clipText.isEmpty()) {
                 "Copy something — it will show here"
             } else {
                 clipText.replace("\n", " ")
             }
-            textSize = 14f
+            textSize = 13f
             gravity = Gravity.CENTER_VERTICAL
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -761,10 +764,10 @@ class KeyboardService : InputMethodService() {
                     diyTextColor, Color.parseColor(theme.keyTextColor)
                 )
             )
-            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setPadding(dp(8), dp(2), dp(8), dp(2))
             isClickable = true
-            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+            layoutParams = LinearLayout.LayoutParams(0, dp(32), 1f).apply {
+                setMargins(dp(1), dp(1), dp(1), dp(1))
             }
             setOnClickListener {
                 playClickIfEnabled()
@@ -777,15 +780,6 @@ class KeyboardService : InputMethodService() {
         ) {
             page = if (page == Page.SPECIAL) Page.LETTERS else Page.SPECIAL
             setInputView(buildKeyboard())
-        })
-        bar.addView(toolbarButton("⌂", theme, Typeface.DEFAULT) {
-            try {
-                val intent = Intent(this@KeyboardService, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(intent)
-            } catch (e: Exception) {
-                // App activity unavailable; stay on keyboard.
-            }
         })
         return bar
     }
@@ -831,6 +825,7 @@ class KeyboardService : InputMethodService() {
         try {
             val text = currentClipText()
             if (text.isEmpty() || text.length > 500) return
+            if (text == (prefs.getString("clip_cleared_text", "") ?: "")) return
             val history = clipHistory(prefs)
             if (history.firstOrNull() == text) return
             history.remove(text)
@@ -841,58 +836,30 @@ class KeyboardService : InputMethodService() {
         }
     }
 
-    private fun clipboardPanel(
-        theme: ThemeItem,
-        keyTypeface: Typeface,
-        prefs: android.content.SharedPreferences
-    ): View {
-        captureClipboard(prefs)
-        val history = clipHistory(prefs)
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-        }
-        if (history.isEmpty()) {
-            panel.addView(TextView(this).apply {
-                text = "Nothing copied yet.\nCopy any text and it will appear here — tap to paste."
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setTextColor(
-                    DiyPrefs.parseColorOr(
-                        diyTextColor, Color.parseColor(theme.keyTextColor)
-                    )
-                )
-                setPadding(dp(16), dp(28), dp(16), dp(28))
-            })
-        } else {
-            for (item in history) {
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-                row.addView(key(
-                    item.replace("\n", " ").take(60),
-                    theme, Typeface.DEFAULT, 48, 1f
-                ) {
-                    commit(item)
-                    page = Page.LETTERS
-                    setInputView(buildKeyboard())
-                }.apply { gravity = Gravity.CENTER_VERTICAL })
-                row.addView(toolbarButton("✕", theme, Typeface.DEFAULT) {
-                    val updated = clipHistory(prefs)
-                    updated.remove(item)
-                    saveClipHistory(prefs, updated)
-                    setInputView(buildKeyboard())
-                })
-                panel.addView(row)
+    /**
+     * v6 clear button: deletes the copied text shown in the strip —
+     * clears the system clipboard, removes it from saved history, and
+     * remembers it so the same text does not reappear. Copying anything
+     * new shows in the strip again as usual.
+     */
+    private fun clearCopiedText(prefs: android.content.SharedPreferences) {
+        try {
+            val shown = currentClipText()
+            val manager = getSystemService(Context.CLIPBOARD_SERVICE)
+                as? ClipboardManager
+            try {
+                manager?.setPrimaryClip(ClipData.newPlainText("", ""))
+            } catch (e: Exception) {
+                // Some phones restrict clearing; the marker below still
+                // keeps the strip empty for this text.
             }
-            panel.addView(key(
-                "Clear clipboard history", theme, keyTypeface, 44, 1f
-            ) {
-                saveClipHistory(prefs, emptyList())
-                setInputView(buildKeyboard())
-            })
+            val history = clipHistory(prefs)
+            if (shown.isNotEmpty()) history.remove(shown)
+            saveClipHistory(prefs, history)
+            prefs.edit().putString("clip_cleared_text", shown).apply()
+        } catch (e: Exception) {
+            // Clearing is best-effort; keyboard must never crash.
         }
-        return panelScroll(panel)
     }
 
     private fun specialPanel(
@@ -960,13 +927,29 @@ class KeyboardService : InputMethodService() {
             SpecialChars.categories.map { it.first }
         for (name in tabNames) {
             val icon = SpecialChars.categoryIcons[name] ?: name
+            // v6: every category tab its own attractive colour, so each
+            // looks like a distinct tool (user request). Selected tab =
+            // full colour with white icon; others = pale tint of the
+            // same colour with the colour as icon/text.
+            val tabColor = Color.parseColor(
+                SpecialChars.categoryColors[name] ?: "#7C4DFF"
+            )
+            val selected = specialCategory == name
             tabsRow.addView(key(
                 icon, theme, Typeface.DEFAULT, 42, 1f,
-                highlighted = specialCategory == name
+                keyColorOverride = if (selected) {
+                    tabColor
+                } else {
+                    blend(tabColor, Color.WHITE, 0.82f)
+                },
+                textColorOverride = if (selected) Color.WHITE else tabColor
             ) {
                 specialCategory = name
                 setInputView(buildKeyboard())
-            }.apply { textSize = if (icon.length > 2) 12f else 17f })
+            }.apply {
+                textSize = if (icon.length > 2) 12f else 17f
+                if (selected) typeface = Typeface.DEFAULT_BOLD
+            })
         }
         container.addView(tabsRow)
         return container
@@ -989,31 +972,6 @@ class KeyboardService : InputMethodService() {
                 .apply()
         } catch (e: Exception) {
             // Recently-used is a convenience only.
-        }
-    }
-
-    private fun deleteWord() {
-        try {
-            val connection = currentInputConnection ?: return
-            val before = connection.getTextBeforeCursor(64, 0)?.toString()
-            if (before.isNullOrEmpty()) {
-                deleteOne()
-                return
-            }
-            val trimmed = before.trimEnd()
-            val lastSpace = trimmed.lastIndexOf(' ')
-            val count = if (lastSpace < 0) {
-                before.length
-            } else {
-                before.length - lastSpace - 1
-            }
-            if (count > 0) {
-                connection.deleteSurroundingText(count, 0)
-            } else {
-                deleteOne()
-            }
-        } catch (e: Exception) {
-            deleteOne()
         }
     }
 

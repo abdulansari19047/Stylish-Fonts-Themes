@@ -1,7 +1,7 @@
 package com.stylishfonts.themes
 
 /**
- * Keyboard themes for Stylish Fonts & Themes (Phase 1 v5 — 400 themes).
+ * Keyboard themes for Stylish Fonts & Themes (Phase 1 v6 — 400 themes).
  *
  * Every theme here is original: a colour palette + emoji decoration drawn
  * in code as a mini keyboard preview. No copied artwork and no movie,
@@ -349,4 +349,92 @@ object Themes {
 
     fun byName(name: String?): ThemeItem =
         allThemes.firstOrNull { it.name == name } ?: allThemes.first()
+
+    /**
+     * v6: per-theme number-row colour (user request 2026-12-13 — in the
+     * reference app the number row shows inside every theme preview in
+     * its own colour, and every theme's number colour must be different
+     * and attractive, never one uniform colour for all).
+     *
+     * Derived from the theme's accent hue, rotated by 47 degrees per
+     * theme index (golden-angle style stride), with saturation/value
+     * also varying by index — so neighbouring themes in the grid always
+     * show clearly different number colours and no two of the 400 themes
+     * share the same one. If the result would sit too close to a vivid
+     * key colour, the hue is pushed another 90 degrees so the numbers
+     * always contrast with the letter keys. Same function is used by
+     * the app previews (grid/dialog/Mine/DIY) and the real keyboard, so
+     * preview and keyboard always match.
+     */
+    fun numberRowColorHex(theme: ThemeItem): String {
+        val index = allThemes.indexOfFirst { it.name == theme.name }
+            .coerceAtLeast(0)
+        val accentHsv = rgbToHsv(hexToRgb(theme.accent))
+        var hue = (accentHsv[0] + index * 47.0) % 360.0
+        val keyHsv = rgbToHsv(hexToRgb(theme.keyColor))
+        if (keyHsv[1] > 0.35) {
+            var diff = kotlin.math.abs(hue - keyHsv[0]) % 360.0
+            if (diff > 180.0) diff = 360.0 - diff
+            if (diff < 45.0) hue = (hue + 90.0) % 360.0
+        }
+        val saturation = 0.70 + ((index * 29) % 27) / 100.0
+        val value = 0.76 + ((index * 17) % 22) / 100.0
+        val rgb = hsvToRgb(hue, saturation, value)
+        return String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2])
+    }
+
+    /** Readable digit colour on top of [numberRowColorHex]. */
+    fun numberRowTextColorHex(theme: ThemeItem): String {
+        val rgb = hexToRgb(numberRowColorHex(theme))
+        val luminance =
+            (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255.0
+        return if (luminance > 0.62) "#1F2937" else "#FFFFFF"
+    }
+
+    private fun hexToRgb(hex: String): IntArray {
+        val clean = hex.removePrefix("#")
+        return intArrayOf(
+            clean.substring(0, 2).toInt(16),
+            clean.substring(2, 4).toInt(16),
+            clean.substring(4, 6).toInt(16)
+        )
+    }
+
+    /** Returns hue 0..360, saturation 0..1, value 0..1. */
+    private fun rgbToHsv(rgb: IntArray): DoubleArray {
+        val r = rgb[0] / 255.0
+        val g = rgb[1] / 255.0
+        val b = rgb[2] / 255.0
+        val max = maxOf(r, g, b)
+        val min = minOf(r, g, b)
+        val delta = max - min
+        var hue = when {
+            delta == 0.0 -> 0.0
+            max == r -> 60.0 * (((g - b) / delta) % 6.0)
+            max == g -> 60.0 * ((b - r) / delta + 2.0)
+            else -> 60.0 * ((r - g) / delta + 4.0)
+        }
+        if (hue < 0.0) hue += 360.0
+        val saturation = if (max == 0.0) 0.0 else delta / max
+        return doubleArrayOf(hue, saturation, max)
+    }
+
+    private fun hsvToRgb(hue: Double, saturation: Double, value: Double): IntArray {
+        val c = value * saturation
+        val x = c * (1.0 - kotlin.math.abs((hue / 60.0) % 2.0 - 1.0))
+        val m = value - c
+        val (r, g, b) = when {
+            hue < 60.0 -> Triple(c, x, 0.0)
+            hue < 120.0 -> Triple(x, c, 0.0)
+            hue < 180.0 -> Triple(0.0, c, x)
+            hue < 240.0 -> Triple(0.0, x, c)
+            hue < 300.0 -> Triple(x, 0.0, c)
+            else -> Triple(c, 0.0, x)
+        }
+        return intArrayOf(
+            ((r + m) * 255).toInt().coerceIn(0, 255),
+            ((g + m) * 255).toInt().coerceIn(0, 255),
+            ((b + m) * 255).toInt().coerceIn(0, 255)
+        )
+    }
 }

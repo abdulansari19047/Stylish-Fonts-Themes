@@ -609,7 +609,9 @@ class MainActivity : Activity() {
     /**
      * Mini keyboard drawn in code (original art): rich 3-stop gradient,
      * emoji decorations scattered over it, glossy rounded key pills,
-     * QWERTY rows and a spacebar bottom row.
+     * a number row on top in this theme's own distinct colour (v6,
+     * like the reference app), QWERTY rows and a spacebar bottom row.
+     * Used by grid cards, hero, big preview dialog and Mine.
      */
     private fun keyboardPreview(
         theme: ThemeItem,
@@ -644,6 +646,19 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(4))
         })
         val keyTypeface = typefaceFor(theme.font)
+        // Number row 1-0 on top, this theme's own colour (v6) — the
+        // same colour the real keyboard uses for this theme.
+        val numRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        for (digit in "1234567890") {
+            numRow.addView(keyView(
+                digit.toString(), theme, keyTextSize + 1f,
+                (keyHeightDp * 0.8f).toInt().coerceAtLeast(14), 1f,
+                keyTypeface, accentRow = true
+            ))
+        }
+        box.addView(numRow)
         val rows = listOf("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")
         for (row in rows) {
             val rowLayout = LinearLayout(this).apply {
@@ -706,10 +721,15 @@ class MainActivity : Activity() {
         textSize: Float,
         heightDp: Int,
         weight: Float,
-        keyTypeface: Typeface
+        keyTypeface: Typeface,
+        accentRow: Boolean = false
     ): TextView {
-        val keyColor = Color.parseColor(theme.keyColor)
-        val gloss: GradientDrawable = when (theme.keyStyle) {
+        val keyColor = if (accentRow) {
+            Color.parseColor(Themes.numberRowColorHex(theme))
+        } else {
+            Color.parseColor(theme.keyColor)
+        }
+        val gloss: GradientDrawable = when (if (accentRow) "Glossy" else theme.keyStyle) {
             "Outline" -> GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(8).toFloat()
@@ -746,7 +766,13 @@ class MainActivity : Activity() {
             this.textSize = textSize
             gravity = Gravity.CENTER
             typeface = keyTypeface
-            setTextColor(Color.parseColor(theme.keyTextColor))
+            setTextColor(
+                if (accentRow) {
+                    Color.parseColor(Themes.numberRowTextColorHex(theme))
+                } else {
+                    Color.parseColor(theme.keyTextColor)
+                }
+            )
             background = gloss
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END

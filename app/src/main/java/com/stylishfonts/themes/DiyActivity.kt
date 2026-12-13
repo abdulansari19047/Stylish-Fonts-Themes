@@ -324,7 +324,7 @@ class DiyActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(3))
         })
-        // Number row preview: always on, distinct accent colour (v5).
+        // Number row preview: always on, per-theme colour (v6).
         val numRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -376,8 +376,10 @@ class DiyActivity : Activity() {
         accentRow: Boolean = false
     ): TextView {
         val baseKey = if (accentRow) {
+            // v6: this theme's own number-row colour, matching the
+            // theme previews and the real keyboard.
             DiyPrefs.adjustBrightness(
-                DiyPrefs.blend(Color.parseColor(theme.accent), Color.BLACK, 0.22f),
+                Color.parseColor(Themes.numberRowColorHex(theme)),
                 kbBrightness
             )
         } else {
@@ -420,7 +422,7 @@ class DiyActivity : Activity() {
             typeface = typefaceFor(fontName)
             setTextColor(
                 if (accentRow) {
-                    Color.WHITE
+                    Color.parseColor(Themes.numberRowTextColorHex(theme))
                 } else {
                     DiyPrefs.parseColorOr(
                         textColor, Color.parseColor(theme.keyTextColor)
