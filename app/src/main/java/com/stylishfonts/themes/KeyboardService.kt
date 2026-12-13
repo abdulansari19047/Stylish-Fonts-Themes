@@ -39,7 +39,7 @@ import java.io.File
  */
 class KeyboardService : InputMethodService() {
 
-    private enum class Page { LETTERS, SYMBOLS, EMOJI, STYLES, SPECIAL }
+    private enum class Page { LETTERS, NUMPAD, SYMBOLS, EMOJI, STYLES, SPECIAL }
 
     private var page: Page = Page.LETTERS
     // v8 shift: OFF -> one tap ONE (one uppercase, then auto-lower)
@@ -182,7 +182,12 @@ class KeyboardService : InputMethodService() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(2), dp(6), dp(6))
+            // v13 Fancy: wider inset reveals plush bg + mascot edges.
+            if (theme.imageAsset.isNotEmpty() && bgType == "theme") {
+                setPadding(dp(12), dp(6), dp(12), dp(14))
+            } else {
+                setPadding(dp(6), dp(2), dp(6), dp(6))
+            }
         }
         root.background = keyboardBackground(theme, bgType, bgBrightness, prefs)
         // v6 compact top toolbar: Aa | clear-copied-text |
@@ -280,6 +285,90 @@ class KeyboardService : InputMethodService() {
                 }
                 third.addView(backspaceKey(theme, keyTypeface))
                 root.addView(third)
+            }
+            Page.NUMPAD -> {
+                // v13 full numeric keypad (user's phone video):
+                // left + - * / stacked, centre big 1-9, right % and
+                // backspace, bottom / ABC , !?# 0 = . enter.
+                // Theme colours/font/red accents/toolbar retained.
+                val padRows = listOf(
+                    Triple("+", listOf("1", "2", "3"), "%"),
+                    Triple("-", listOf("4", "5", "6"), "⌫"),
+                    Triple("*", listOf("7", "8", "9"), "")
+                )
+                for ((rowIdx, padRow) in padRows.withIndex()) {
+                    val rowLayout = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                    }
+                    val op = padRow.first
+                    rowLayout.addView(key(
+                        op, theme, keyTypeface, 62, 1.1f,
+                        functionKey = true, textSizeSp = 24f
+                    ) { commit(op) })
+                    for ((digitIdx, digit) in padRow.second.withIndex()) {
+                        rowLayout.addView(key(
+                            digit, theme, keyTypeface, 62, 1f,
+                            keyIndex = digitIdx, rowIndex = rowIdx + 1,
+                            textSizeSp = 28f
+                        ) { commit(digit) })
+                    }
+                    when (padRow.third) {
+                        "%" -> rowLayout.addView(key(
+                            "%", theme, keyTypeface, 62, 1.1f,
+                            functionKey = true, textSizeSp = 24f
+                        ) { commit("%") })
+                        "⌫" -> rowLayout.addView(
+                            backspaceKey(theme, keyTypeface, 62, 1.1f)
+                        )
+                        else -> rowLayout.addView(View(this).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                0, dp(62), 1.1f
+                            ).apply {
+                                setMargins(dp(2), dp(2), dp(2), dp(2))
+                            }
+                        })
+                    }
+                    root.addView(rowLayout)
+                }
+                val padBottom = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                padBottom.addView(key(
+                    "/", theme, keyTypeface, 54, 1.1f,
+                    functionKey = true, textSizeSp = 24f
+                ) { commit("/") })
+                padBottom.addView(key(
+                    "ABC", theme, keyTypeface, 54, 1.4f,
+                    functionKey = true
+                ) {
+                    page = Page.LETTERS
+                    setInputView(buildKeyboard())
+                })
+                padBottom.addView(key(
+                    ",", theme, keyTypeface, 54, 0.8f, textSizeSp = 22f
+                ) { commit(",") })
+                padBottom.addView(key(
+                    "!?#", theme, keyTypeface, 54, 1.2f,
+                    functionKey = true
+                ) {
+                    page = Page.SYMBOLS
+                    setInputView(buildKeyboard())
+                })
+                padBottom.addView(key(
+                    "0", theme, keyTypeface, 54, 1f, textSizeSp = 28f
+                ) { commit("0") })
+                padBottom.addView(key(
+                    "=", theme, keyTypeface, 54, 0.8f,
+                    functionKey = true, textSizeSp = 22f
+                ) { commit("=") })
+                padBottom.addView(key(
+                    ".", theme, keyTypeface, 54, 0.8f, textSizeSp = 22f
+                ) { commit(".") })
+                padBottom.addView(key(
+                    "⏎", theme, Typeface.DEFAULT, 54, 1.4f,
+                    functionKey = true
+                ) { sendEnter() })
+                root.addView(padBottom)
             }
             Page.SYMBOLS -> {
                 val rows = listOf(
@@ -385,6 +474,8 @@ class KeyboardService : InputMethodService() {
         }
 
         // Bottom row: page toggles, globe, space, full stop, enter.
+        // NUMPAD carries its own bottom row (ABC , !?# 0 = . enter).
+        if (page != Page.NUMPAD) {
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
@@ -392,7 +483,9 @@ class KeyboardService : InputMethodService() {
             if (page == Page.SYMBOLS) "ABC" else "?123",
             theme, keyTypeface, 54, 1.6f, functionKey = true
         ) {
-            page = if (page == Page.SYMBOLS) Page.LETTERS else Page.SYMBOLS
+            // ?123 opens the FULL numeric keypad (v13); symbols are
+            // reached from the numpad's !?# key.
+            page = if (page == Page.SYMBOLS) Page.LETTERS else Page.NUMPAD
             setInputView(buildKeyboard())
         })
         bottom.addView(key(
@@ -422,6 +515,7 @@ class KeyboardService : InputMethodService() {
             sendEnter()
         })
         root.addView(bottom)
+        }
         val frame = FrameLayout(this)
         frame.addView(root)
         // Mascot emoji only for non-image themes (v9 image has it).
@@ -567,6 +661,7 @@ class KeyboardService : InputMethodService() {
         keyColorOverride: Int? = null,
         textColorOverride: Int? = null,
         functionKey: Boolean = false,
+        textSizeSp: Float? = null,
         onTap: () -> Unit
     ): TextView {
         // v11 Fancy plush: red accent char keys (W, G) + red function
@@ -574,7 +669,8 @@ class KeyboardService : InputMethodService() {
         val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
             keyColorOverride == null && diyKeyColor.isEmpty() &&
             (label == "W" || label == "G" || label == "w" || label == "g" ||
-                label == "⇧" || label == "⇪" || label == "⌫" || label == "⏎")
+                label == "⇧" || label == "⬆" || label == "⇪" ||
+                label == "⌫" || label == "⏎")
         val keyColor = if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), diyKbBrightness)
         } else if (keyColorOverride != null) {
@@ -665,7 +761,8 @@ class KeyboardService : InputMethodService() {
         // v9: letter only in keys, big and fully visible on cream.
         return TextView(this).apply {
             text = label
-            textSize = (if (label.length > 3) 14f else 19f) * diyFontScale
+            textSize = (textSizeSp
+                ?: if (label.length > 3) 14f else 19f) * diyFontScale
             setLineSpacing(0f, 0.85f)
             includeFontPadding = false
             gravity = Gravity.CENTER
@@ -711,8 +808,16 @@ class KeyboardService : InputMethodService() {
         }
     }
 
-    private fun backspaceKey(theme: ThemeItem, keyTypeface: Typeface): TextView {
-        val view = key("⌫", theme, Typeface.DEFAULT, 54, 1.5f, functionKey = true) { deleteOne() }
+    private fun backspaceKey(
+        theme: ThemeItem,
+        keyTypeface: Typeface,
+        heightDp: Int = 54,
+        weight: Float = 1.5f
+    ): TextView {
+        val view = key(
+            "⌫", theme, Typeface.DEFAULT, heightDp, weight,
+            functionKey = true
+        ) { deleteOne() }
         // Long-press repeat: delete on press, then keep deleting while held.
         view.setOnTouchListener { _, event ->
             when (event.action) {

@@ -544,7 +544,14 @@ class MainActivity : Activity() {
                 strokeWidthDp = if (selected) 2 else 1
             )
             elevation = dp(3).toFloat()
-            setOnClickListener { showThemeDialog(theme) }
+            setOnClickListener {
+                // v13: tapping a card SELECTS the theme (user expects
+                // select -> DIY shows same theme). Apply + reset DIY
+                // visuals first, then show preview dialog.
+                applyThemeSelection(theme)
+                refreshContent()
+                showThemeDialog(theme)
+            }
         }
         // v8: wider, shorter, keyboard-shaped preview (user: tall
         // cards did not look like a keyboard). Same height for all.
@@ -892,6 +899,17 @@ class MainActivity : Activity() {
         return Color.rgb(r, g, b)
     }
 
+    /** Select/apply a theme and reset DIY visuals to it exactly. */
+    private fun applyThemeSelection(theme: ThemeItem) {
+        DiyPrefs.resetVisualForTheme(
+            prefs.edit()
+                .putString("selected_theme", theme.name)
+                .putString("selected_keyboard_font", theme.font)
+                .putString(DiyPrefs.FONT_NAME, theme.font),
+            theme.name
+        ).apply()
+    }
+
     private fun showThemeDialog(theme: ThemeItem) {
         val view = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -919,13 +937,7 @@ class MainActivity : Activity() {
         view.addView(Button(this).apply {
             text = "🎨 DIY with this theme"
             setOnClickListener {
-                DiyPrefs.resetVisualForTheme(
-                    prefs.edit()
-                        .putString("selected_theme", theme.name)
-                        .putString("selected_keyboard_font", theme.font)
-                        .putString(DiyPrefs.FONT_NAME, theme.font),
-                    theme.name
-                ).apply()
+                applyThemeSelection(theme)
                 try {
                     startActivity(
                         Intent(this@MainActivity, DiyActivity::class.java)
@@ -944,13 +956,7 @@ class MainActivity : Activity() {
             .setView(view)
             .setPositiveButton("Apply theme") { _, _ ->
                 run {
-                    DiyPrefs.resetVisualForTheme(
-                        prefs.edit()
-                            .putString("selected_theme", theme.name)
-                            .putString("selected_keyboard_font", theme.font)
-                            .putString(DiyPrefs.FONT_NAME, theme.font),
-                        theme.name
-                    ).apply()
+                    applyThemeSelection(theme)
                     refreshContent()
                     if (isKeyboardActive()) {
                         Toast.makeText(

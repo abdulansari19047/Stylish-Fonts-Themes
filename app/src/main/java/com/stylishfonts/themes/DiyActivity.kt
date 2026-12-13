@@ -357,9 +357,16 @@ class DiyActivity : Activity() {
     private fun refreshPreview() {
         previewBox.removeAllViews()
         val theme = theme()
+        val fancyTheme = theme.imageAsset.isNotEmpty() && bgType == "theme"
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(6), dp(8), dp(8))
+            // v13 Fancy: wider inset so plush bg + corner mascot stay
+            // visible around keys, like the baked preview card.
+            if (fancyTheme) {
+                setPadding(dp(14), dp(10), dp(14), dp(20))
+            } else {
+                setPadding(dp(8), dp(6), dp(8), dp(8))
+            }
             elevation = dp(3).toFloat()
         }
         // Background.
@@ -432,6 +439,18 @@ class DiyActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(3))
         })
+        if (plushImageBg) {
+            // v13: toolbar strip like baked card / real keyboard.
+            val strip = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            strip.addView(previewKey("Aa", theme, 1f))
+            strip.addView(previewKey("✕", theme, 1f))
+            strip.addView(previewKey(theme.decorations, theme, 4f))
+            strip.addView(previewKey("✦", theme, 1f))
+            box.addView(strip)
+        }
         // Number row preview: always on, per-theme colour (v6).
         val numRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -448,11 +467,19 @@ class DiyActivity : Activity() {
             val rowLayout = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
             }
+            // v13 Fancy: red shift + red delete flank ZXCV row,
+            // exactly like baked card and real keyboard.
+            if (plushImageBg && rowIndex == 2) {
+                rowLayout.addView(previewKey("⇧", theme, 1.5f, rowIndex = 3))
+            }
             for ((chIndex, ch) in row.withIndex()) {
                 rowLayout.addView(previewKey(
                     ch.toString(), theme, 1f, keyIndex = chIndex,
                     rowIndex = rowIndex + 1
                 ))
+            }
+            if (plushImageBg && rowIndex == 2) {
+                rowLayout.addView(previewKey("⌫", theme, 1.5f, rowIndex = 3))
             }
             box.addView(rowLayout)
         }
@@ -460,9 +487,16 @@ class DiyActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         bottom.addView(previewKey("123", theme, 1.5f))
-        val deco = decoEmoji.ifEmpty { theme.emoji }
-        bottom.addView(previewKey(deco + "  space  " + deco, theme, 4f))
-        bottom.addView(previewKey("⌫", theme, 1.5f))
+        if (plushImageBg) {
+            bottom.addView(previewKey("😊", theme, 1f))
+            bottom.addView(previewKey("space", theme, 4f))
+            bottom.addView(previewKey(".", theme, 1f))
+            bottom.addView(previewKey("⏎", theme, 1.5f))
+        } else {
+            val deco = decoEmoji.ifEmpty { theme.emoji }
+            bottom.addView(previewKey(deco + "  space  " + deco, theme, 4f))
+            bottom.addView(previewKey("⌫", theme, 1.5f))
+        }
         box.addView(bottom)
         previewBox.addView(box)
         // Mascot emoji only for non-image themes (v9 image has it).
@@ -525,7 +559,8 @@ class DiyActivity : Activity() {
         val themeShape = if (keyShape == "Theme") theme.keyStyle else keyShape
         // v11 Fancy: red accent char keys (W, G) unless user key colour.
         val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
-            keyColor.isEmpty() && (label == "W" || label == "G")
+            keyColor.isEmpty() && (label == "W" || label == "G" ||
+                label == "⇧" || label == "⌫" || label == "⏎")
         val baseKey = if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), kbBrightness)
         } else if (accentRow) {
@@ -593,7 +628,8 @@ class DiyActivity : Activity() {
                 )
             }
         }
-        val height = (30 * kbHeight / 100).coerceIn(20, 44)
+        val height = ((if (theme.imageAsset.isNotEmpty()) 34 else 30) *
+            kbHeight / 100).coerceIn(20, 48)
         // v9: letter only in keys (decoration clipped letters in v8).
         return TextView(this).apply {
             text = label
