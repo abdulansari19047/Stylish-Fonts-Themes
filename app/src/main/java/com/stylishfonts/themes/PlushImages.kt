@@ -27,9 +27,12 @@ object PlushImages {
     private val cache = HashMap<String, Bitmap?>()
 
     /** v10 baked preview asset for a Fancy background asset. */
-    fun previewAsset(imageAsset: String): String =
-        if (imageAsset.isEmpty()) ""
-        else imageAsset.replaceFirst("fancy_", "fancy_preview_")
+    fun previewAsset(imageAsset: String): String = when {
+        imageAsset.isEmpty() -> ""
+        imageAsset.startsWith("cute_") ->
+            imageAsset.replaceFirst("cute_", "cute_preview_")
+        else -> imageAsset.replaceFirst("fancy_", "fancy_preview_")
+    }
 
     fun bitmap(
         context: Context,

@@ -71,6 +71,13 @@ class KeyboardService : InputMethodService() {
     private var diyUnicodeStyle: String = ""
     private var diyMatchesTheme: Boolean = false
     private var rootFrame: FrameLayout? = null
+    // v18 typing smoothness: cached at build time so a keypress does
+    // no prefs read; letter views updated in place on shift change
+    // instead of rebuilding the whole keyboard view tree.
+    private var soundAnimationOn: Boolean = true
+    private var currentFancyTheme: Boolean = false
+    private val letterViews = ArrayList<Pair<TextView, Char>>()
+    private var shiftKeyView: TextView? = null
     private var specialCategory: String = "Special"
 
     private fun dp(value: Int): Int =
@@ -95,6 +102,8 @@ class KeyboardService : InputMethodService() {
     // ------------------------------------------------------------ Building
 
     private fun buildKeyboard(): View {
+        letterViews.clear()
+        shiftKeyView = null
         val prefs = getSharedPreferences("stylish_fonts_themes", Context.MODE_PRIVATE)
         val theme = Themes.byName(prefs.getString("selected_theme", null))
         // Saved DIY visuals belong to the theme they were made for. A
@@ -109,6 +118,8 @@ class KeyboardService : InputMethodService() {
             theme.font
         }
         val fancyTheme = theme.imageAsset.isNotEmpty()
+        currentFancyTheme = fancyTheme
+        soundAnimationOn = prefs.getBoolean("sound_animation", true)
         // Fancy themes themselves use Fredoka. DIY may change fontName;
         // never force Fredoka here or that DIY choice would be ignored.
         val keyTypeface = typefaceFor(fontName)
@@ -185,12 +196,11 @@ class KeyboardService : InputMethodService() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // v13 Fancy: wider inset reveals plush bg + mascot edges.
-            if (theme.imageAsset.isNotEmpty() && bgType == "theme") {
-                setPadding(dp(12), dp(6), dp(12), dp(14))
-            } else {
-                setPadding(dp(6), dp(2), dp(6), dp(6))
-            }
+            // v18: same inset for every theme. The v13 wider Fancy
+            // inset showed plush-image side banners the card does
+            // not have; user: apply -> keyboard/Customize must be
+            // exactly the card, nothing extra at the sides.
+            setPadding(dp(6), dp(2), dp(6), dp(6))
         }
         root.background = keyboardBackground(theme, bgType, bgBrightness, prefs)
         // v6 compact top toolbar: Aa | clear-copied-text |
@@ -243,17 +253,17 @@ class KeyboardService : InputMethodService() {
                 root.addView(keyRow(
                     rows[0].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
                     rowIndex = 1
-                ) { commit(if (fancyTheme && !shifted) it.lowercase() else it, styled = true); afterLetterTyped() })
+                ) { commit(if (shifted) it.uppercase() else it.lowercase(), styled = true); afterLetterTyped() })
                 root.addView(keyRow(
                     rows[1].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
                     sidePaddingDp = if (rows[1].length < 10) 14 else 2,
                     rowIndex = 2
-                ) { commit(if (fancyTheme && !shifted) it.lowercase() else it, styled = true); afterLetterTyped() })
+                ) { commit(if (shifted) it.uppercase() else it.lowercase(), styled = true); afterLetterTyped() })
                 // Shift + letters + backspace.
                 val third = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL
                 }
-                third.addView(key(
+                val shiftKey = key(
                     when (shiftState) {
                         ShiftState.CAPS -> "⇪"
                         ShiftState.ONE -> "⬆"
@@ -274,17 +284,21 @@ class KeyboardService : InputMethodService() {
                         ShiftState.CAPS -> ShiftState.OFF
                     }
                     lastShiftTapMs = now
-                    setInputView(buildKeyboard())
-                })
+                    updateShiftLabels()
+                }
+                shiftKeyView = shiftKey
+                third.addView(shiftKey)
                 for ((chIndex, ch) in rows[2].withIndex()) {
                     val label = displayLetter(ch, fancyTheme)
-                    third.addView(key(
+                    val letterKey = key(
                         label, theme, keyTypeface, 54, 1f,
                         keyIndex = chIndex, rowIndex = 3
                     ) {
-                        commit(if (fancyTheme && !shifted) label.lowercase() else label, styled = true)
+                        commit(if (shifted) label.uppercase() else label.lowercase(), styled = true)
                         afterLetterTyped()
-                    })
+                    }
+                    letterViews.add(letterKey to ch)
+                    third.addView(letterKey)
                 }
                 third.addView(backspaceKey(theme, keyTypeface))
                 root.addView(third)
@@ -643,12 +657,16 @@ class KeyboardService : InputMethodService() {
             if (sidePaddingDp > 0) setPadding(dp(sidePaddingDp), 0, dp(sidePaddingDp), 0)
         }
         for ((labelIndex, label) in labels.withIndex()) {
-            row.addView(key(
+            val keyView = key(
                 label, theme, keyTypeface, heightDp, 1f,
                 keyIndex = labelIndex, rowIndex = rowIndex
             ) {
                 onTap(label)
-            })
+            }
+            if (label.length == 1 && label[0].isLetter()) {
+                letterViews.add(keyView to label[0].lowercaseChar())
+            }
+            row.addView(keyView)
         }
         return row
     }
@@ -946,16 +964,26 @@ class KeyboardService : InputMethodService() {
     private fun afterLetterTyped() {
         if (shiftState == ShiftState.ONE) {
             shiftState = ShiftState.OFF
-            setInputView(buildKeyboard())
+            updateShiftLabels()
+        }
+    }
+
+    /** v18: shift change updates labels in place — no full rebuild,
+     *  no bitmap/background redraw, so typing stays smooth. */
+    private fun updateShiftLabels() {
+        for ((view, ch) in letterViews) {
+            view.text = displayLetter(ch, currentFancyTheme)
+        }
+        shiftKeyView?.text = when (shiftState) {
+            ShiftState.CAPS -> "⇪"
+            ShiftState.ONE -> "⬆"
+            ShiftState.OFF -> "⇧"
         }
     }
 
     private fun playClickIfEnabled(functionKey: Boolean = false) {
         try {
-            val prefs = getSharedPreferences(
-                "stylish_fonts_themes", Context.MODE_PRIVATE
-            )
-            if (!prefs.getBoolean("sound_animation", true)) return
+            if (!soundAnimationOn) return
             // Shared with the DIY Sounds preview so both sound identical.
             KeyboardSounds.play(
                 this,
@@ -979,6 +1007,9 @@ class KeyboardService : InputMethodService() {
                 ?: return
             if (diyEffect == "None") return
             val frame = rootFrame ?: return
+            // v18: cap live particles so fast typing cannot pile up
+            // animating views and make typing heavy.
+            if (frame.childCount > 24) return
             val keyLocation = IntArray(2)
             val frameLocation = IntArray(2)
             keyView.getLocationOnScreen(keyLocation)

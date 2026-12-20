@@ -55,7 +55,7 @@ class SplashActivity : Activity() {
             setPadding(0, dp(22), 0, 0)
         })
         root.addView(TextView(this).apply {
-            text = "Fonts • Keyboard Themes • DIY"
+            text = "Fonts • Keyboard Themes • Customize"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor("#7A6FA0"))

@@ -131,7 +131,7 @@ class DiyActivity : Activity() {
             setOnClickListener { finish() }
         })
         bar.addView(TextView(this).apply {
-            text = "DIY Keyboard"
+            text = "Customize Keyboard"
             textSize = 19f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(colorText)
@@ -480,7 +480,7 @@ class DiyActivity : Activity() {
             editor.apply()
             Toast.makeText(
                 this,
-                "DIY keyboard saved 💜 Open any app and type!",
+                "Customize keyboard saved 💜 Open any app and type!",
                 Toast.LENGTH_LONG
             ).show()
             finish()
@@ -578,13 +578,9 @@ class DiyActivity : Activity() {
         val fancyTheme = theme.imageAsset.isNotEmpty() && bgType == "theme"
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            // v13 Fancy: wider inset so plush bg + corner mascot stay
-            // visible around keys, like the baked preview card.
-            if (fancyTheme) {
-                setPadding(dp(14), dp(10), dp(14), dp(20))
-            } else {
-                setPadding(dp(8), dp(6), dp(8), dp(8))
-            }
+            // v18: same inset for every theme (v13 wide Fancy inset
+            // showed side banners not on the card; removed).
+            setPadding(dp(8), dp(6), dp(8), dp(8))
             elevation = dp(3).toFloat()
         }
         // Background.
@@ -665,7 +661,7 @@ class DiyActivity : Activity() {
             }
             strip.addView(previewKey("Aa", theme, 1f))
             strip.addView(previewKey("✕", theme, 1f))
-            strip.addView(previewKey("🌸 ✨ 🌼 ✨ 🌸", theme, 4f))
+            strip.addView(previewKey(theme.decorations, theme, 4f))
             strip.addView(previewKey("✦", theme, 1f))
             box.addView(strip)
         }

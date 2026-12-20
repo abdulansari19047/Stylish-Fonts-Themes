@@ -1,6 +1,6 @@
 # Bundled keyboard fonts — sources & licenses
 
-All 40 fonts in `app/src/main/res/font/` come from **Google Fonts**
+All 60 fonts in `app/src/main/res/font/` come from **Google Fonts**
 (https://fonts.google.com, github.com/google/fonts) and are open-license.
 No proprietary fonts from any other app are used. Each file was verified
 as a real static TrueType font with full A–Z, a–z, 0–9 and space coverage.
@@ -51,8 +51,34 @@ License key: **OFL** = SIL Open Font License 1.1,
 | pirataone.ttf | Pirata One | OFL | 56,316 |
 | ewert.ttf | Ewert | OFL | 70,752 |
 | ribeye.ttf | Ribeye | OFL | 78,492 |
+| bangers.ttf | Bangers | OFL | 93,148 |
+| blackopsone.ttf | Black Ops One | OFL | 166,532 |
+| cinzeldecorative.ttf | Cinzel Decorative Bold | OFL | 62,300 |
+| frijole.ttf | Frijole | OFL | 227,836 |
+| greatvibes.ttf | Great Vibes | OFL | 457,588 |
+| hennypenny.ttf | Henny Penny | OFL | 92,596 |
+| indieflower.ttf | Indie Flower | OFL | 108,196 |
+| limelight.ttf | Limelight | OFL | 132,292 |
+| luckiestguy.ttf | Luckiest Guy | Apache | 73,320 |
+| michroma.ttf | Michroma | OFL | 64,344 |
+| monofett.ttf | Monofett | OFL | 72,328 |
+| nosifer.ttf | Nosifer | OFL | 43,272 |
+| permanentmarker.ttf | Permanent Marker | Apache | 74,632 |
+| poiretone.ttf | Poiret One | OFL | 130,176 |
+| rubikmoonrocks.ttf | Rubik Moonrocks | OFL | 403,712 |
+| rye.ttf | Rye | OFL | 183,244 |
+| specialelite.ttf | Special Elite | Apache | 166,180 |
+| vt323.ttf | VT323 | OFL | 153,116 |
+| wallpoet.ttf | Wallpoet | OFL | 39,904 |
+| zillaslabhighlight.ttf | Zilla Slab Highlight Bold | OFL | 271,656 |
 
-Total: 40 fonts, about 4.6 MB. License of each family was checked against
+Total: 60 fonts, about 7.3 MB. License of each family was checked against
 its `METADATA.pb` in the google/fonts repository on 2026-12-12 (the 16
 v4 additions live under `ofl/` in that repo = SIL Open Font License 1.1;
 each TTF verified with fontTools for A-Z, a-z, 0-9, space coverage).
+The 20 v18 additions (Bangers through Zilla Slab Highlight above) were
+downloaded from the same repository on 2026-12-20, license-checked the
+same way (`ofl/` = OFL, `apache/` = Apache 2.0), verified as valid TTFs
+with A-Z, a-z, 0-9, space coverage, and audited on a rendered sample
+sheet of all 60 fonts so none of the new fonts duplicates or closely
+resembles an existing one.

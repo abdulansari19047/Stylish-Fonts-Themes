@@ -7,10 +7,12 @@ package com.stylishfonts.themes
  * Like the reference app, each theme now has its own letter font, and the
  * Fonts tab lists these fonts written in themselves.
  *
- * All 40 fonts are open-license (SIL Open Font License 1.1, except
- * Mountains of Christmas and Irish Grover under Apache License 2.0) from Google
- * Fonts — see FONTS-LICENSE.md in the project root. No proprietary fonts
- * from any other app are used.
+ * All 60 fonts are open-license (SIL Open Font License 1.1, except
+ * Mountains of Christmas, Irish Grover, Luckiest Guy, Permanent Marker and
+ * Special Elite under Apache License 2.0) from Google Fonts — see
+ * FONTS-LICENSE.md in the project root. No proprietary fonts from any
+ * other app are used. The 20 v18 additions were audited against the
+ * existing 40 on a rendered sample sheet so no two fonts look alike.
  */
 data class KeyboardFont(
     val name: String,
@@ -61,7 +63,27 @@ object KeyboardFonts {
         KeyboardFont("Boogaloo", "Retro pop", R.font.boogaloo),
         KeyboardFont("Pirata One", "Pirate gothic", R.font.pirataone),
         KeyboardFont("Ewert", "Ornamental vintage", R.font.ewert),
-        KeyboardFont("Ribeye", "Cute decorative", R.font.ribeye)
+        KeyboardFont("Ribeye", "Cute decorative", R.font.ribeye),
+        KeyboardFont("Bangers", "Comic pop", R.font.bangers),
+        KeyboardFont("Black Ops One", "Military stencil", R.font.blackopsone),
+        KeyboardFont("Cinzel Decorative", "Roman decorative", R.font.cinzeldecorative),
+        KeyboardFont("Frijole", "Rough display", R.font.frijole),
+        KeyboardFont("Great Vibes", "Luxury script", R.font.greatvibes),
+        KeyboardFont("Henny Penny", "Curly playful", R.font.hennypenny),
+        KeyboardFont("Indie Flower", "Cute handwriting", R.font.indieflower),
+        KeyboardFont("Limelight", "Art deco", R.font.limelight),
+        KeyboardFont("Luckiest Guy", "Poster cartoon", R.font.luckiestguy),
+        KeyboardFont("Michroma", "Wide futuristic", R.font.michroma),
+        KeyboardFont("Monofett", "Boxed mono display", R.font.monofett),
+        KeyboardFont("Nosifer", "Dripping horror", R.font.nosifer),
+        KeyboardFont("Permanent Marker", "Marker handwriting", R.font.permanentmarker),
+        KeyboardFont("Poiret One", "Thin deco", R.font.poiretone),
+        KeyboardFont("Rubik Moonrocks", "Rock texture", R.font.rubikmoonrocks),
+        KeyboardFont("Rye", "Western display", R.font.rye),
+        KeyboardFont("Special Elite", "Typewriter", R.font.specialelite),
+        KeyboardFont("VT323", "Terminal pixel", R.font.vt323),
+        KeyboardFont("Wallpoet", "Graffiti square", R.font.wallpoet),
+        KeyboardFont("Zilla Slab Highlight", "Highlighted slab", R.font.zillaslabhighlight)
     )
 
     fun byName(name: String?): KeyboardFont =

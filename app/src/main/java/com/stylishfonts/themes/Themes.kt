@@ -47,6 +47,7 @@ object Themes {
         "All" to "✨ All",
         "Trending" to "🔥 Trending",
         "Fancy Keyboard" to "🧸 Fancy Keyboard",
+        "Cute Plush" to "🎀 Cute Plush",
         "Christmas" to "🎄 Christmas",
         "Cute" to "🐱 Cute",
         "Anime" to "🌸 Anime",
@@ -144,7 +145,7 @@ object Themes {
      *  themes appended (v5), then 50 plush/felt themes appended (v8)
      * = 450 total. Existing order never changes. */
     val allThemes: List<ThemeItem> by lazy {
-        handcrafted + generatedThemes() + premiumThemes() + plushThemes()
+        handcrafted + generatedThemes() + premiumThemes() + plushThemes() + cutePlushThemes()
     }
 
     private data class Palette(
@@ -410,6 +411,68 @@ object Themes {
         ThemeItem("Aqua Bubble Plush", "Fancy Keyboard", "🫧", "#6FD3E7", "#5098A6", "#FFF8EE", "#1A1A1A", premium = true, accent = "#0277BD", decorations = "🫧 🌊 ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#D2F2F9", imageAsset = "fancy_49.webp"),
         ThemeItem("Ivory Pearl Plush", "Fancy Keyboard", "🤍", "#F7F1E3", "#B2AEA3", "#FFF8EE", "#14532D", premium = true, accent = "#B45309", decorations = "🤍 ✨ 🌼 ⭐", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#EAD9B8", imageAsset = "fancy_50.webp")
     )
+
+    /**
+     * 50 Cute Plush themes (v18, user-approved samples 2026-12-20):
+     * 22 pink + 28 other colours, own "Cute Plush" section. Baked
+     * preview, Customize start and real IME all render from these
+     * same values + cute_XX plush asset (accent = number colour,
+     * red W/G + shift/delete/enter, square puffy keys, uppercase).
+     * premium = true is data only; UI locks stay OFF in test period.
+     */
+    private fun cutePlushThemes(): List<ThemeItem> = listOf(
+        ThemeItem("Baby Pink Bunny", "Cute Plush", "🐰", "#F7A8C8", "#B27990", "#FDE7F1", "#1A1A1A", premium = true, accent = "#C2185B", decorations = "🎀 🌸 💗 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐰", imageAsset = "cute_01.webp"),
+        ThemeItem("Hot Pink Kitty", "Cute Plush", "🐱", "#E91E7A", "#A81658", "#F9B7D3", "#1A1A1A", premium = true, accent = "#7B0D3E", decorations = "💗 🎀 ⭐ ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐱", imageAsset = "cute_02.webp"),
+        ThemeItem("Rose Gold Teddy", "Cute Plush", "🧸", "#E39AA6", "#A36F78", "#F6D7CE", "#1A1A1A", premium = true, accent = "#B8860B", decorations = "⭐ 🌹 💗 ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🧸", imageAsset = "cute_03.webp"),
+        ThemeItem("Blush Penguin", "Cute Plush", "🐧", "#F6C6B8", "#B18F84", "#FDEBE3", "#14532D", premium = true, accent = "#00796B", decorations = "❄️ 🎀 💗 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#BFE8D2", mascot = "🐧", imageAsset = "cute_04.webp"),
+        ThemeItem("Lavender-Pink Lamb", "Cute Plush", "🐑", "#D8A0D8", "#9C739C", "#F0DFF5", "#1A1A1A", premium = true, accent = "#6A1B9A", decorations = "🌸 💜 🎀 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#B39DDB", mascot = "🐑", imageAsset = "cute_05.webp"),
+        ThemeItem("Candy Pink Fox", "Cute Plush", "🦊", "#F472B6", "#B05283", "#FBD3E8", "#1A1A1A", premium = true, accent = "#AD1457", decorations = "🍬 🍭 💗 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🦊", imageAsset = "cute_06.webp"),
+        ThemeItem("Bubblegum Bear", "Cute Plush", "🧸", "#F78FB3", "#B26781", "#FCE0EC", "#1A1A1A", premium = true, accent = "#C2185B", decorations = "🫧 🍬 💗 ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#BDE8F5", mascot = "🧸", imageAsset = "cute_07.webp"),
+        ThemeItem("Sakura Pink Kitty", "Cute Plush", "🐱", "#F8BBD0", "#B38796", "#FDEBF2", "#1A1A1A", premium = true, accent = "#AD1457", decorations = "🌸 🎀 💗 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#C8E6C9", mascot = "🐱", imageAsset = "cute_08.webp"),
+        ThemeItem("Strawberry Milk Bunny", "Cute Plush", "🍓", "#F48FB1", "#B0677F", "#FDE8EF", "#1A1A1A", premium = true, accent = "#C62828", decorations = "🍓 🎀 💗 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐰", imageAsset = "cute_09.webp"),
+        ThemeItem("Coral Pink Panda", "Cute Plush", "🐼", "#F8837A", "#B35E58", "#FBD9D3", "#1A1A1A", premium = true, accent = "#D84315", decorations = "🌸 💗 ⭐ ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF3C4", mascot = "🐼", imageAsset = "cute_10.webp"),
+        ThemeItem("Magenta Party Cat", "Cute Plush", "🎉", "#C93A9E", "#912A72", "#F3C2E2", "#1A1A1A", premium = true, accent = "#7B1FA2", decorations = "🎉 ⭐ 💗 ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🐱", imageAsset = "cute_11.webp"),
+        ThemeItem("Powder Pink Lamb", "Cute Plush", "🐑", "#F5C6D6", "#B08F9A", "#FDEBF1", "#1A1A1A", premium = true, accent = "#AD1457", decorations = "🎀 🌸 💗 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#D1C4E9", mascot = "🐑", imageAsset = "cute_12.webp"),
+        ThemeItem("Raspberry Teddy", "Cute Plush", "🧸", "#C2185B", "#8C1142", "#F3B8CE", "#1A1A1A", premium = true, accent = "#6A0D2E", decorations = "🍓 💗 ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🧸", imageAsset = "cute_13.webp"),
+        ThemeItem("Peach Pink Fox", "Cute Plush", "🍑", "#F7A98B", "#B27A64", "#FBE3D5", "#1A1A1A", premium = true, accent = "#C2410C", decorations = "🍑 🌸 💗 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FBD3E0", mascot = "🦊", imageAsset = "cute_14.webp"),
+        ThemeItem("Fuchsia Penguin", "Cute Plush", "🐧", "#CE2A9E", "#941E72", "#F5BFE3", "#1A1A1A", premium = true, accent = "#6A1B9A", decorations = "❄️ 💗 ⭐ ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#BDE8F5", mascot = "🐧", imageAsset = "cute_15.webp"),
+        ThemeItem("Rose Quartz Bunny", "Cute Plush", "🌹", "#E8A2B8", "#A77584", "#F9E1E8", "#1A1A1A", premium = true, accent = "#AD1457", decorations = "🌹 🎀 💗 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐰", imageAsset = "cute_16.webp"),
+        ThemeItem("Pink Velvet Reindeer", "Cute Plush", "🦌", "#B03A5B", "#7F2A42", "#EFC3D0", "#1A1A1A", premium = true, accent = "#6E1423", decorations = "🎄 ⭐ 🎀 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🦌", imageAsset = "cute_17.webp"),
+        ThemeItem("Cotton Candy Kitty", "Cute Plush", "🍭", "#F9A8D4", "#B37999", "#FCE4F3", "#1A1A1A", premium = true, accent = "#C2185B", decorations = "🍭 ☁️ 💗 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#BDE8F5", mascot = "🐱", imageAsset = "cute_18.webp"),
+        ThemeItem("Watermelon Pink Panda", "Cute Plush", "🍉", "#F95D7A", "#B34358", "#FBCBD6", "#1A1A1A", premium = true, accent = "#2E7D32", decorations = "🍉 🌸 💗 ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#C8E6C9", mascot = "🐼", imageAsset = "cute_19.webp"),
+        ThemeItem("Ballet Pink Lamb", "Cute Plush", "🩰", "#F2C4CE", "#AE8D94", "#FBE9EE", "#1A1A1A", premium = true, accent = "#AD1457", decorations = "🩰 🎀 🌸 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐑", imageAsset = "cute_20.webp"),
+        ThemeItem("Neon Pink Fox", "Cute Plush", "🦊", "#FF2E93", "#B8216A", "#FFB9D9", "#1A1A1A", premium = true, accent = "#880E4F", decorations = "💗 ⭐ ✨ 🎀", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF3C4", mascot = "🦊", imageAsset = "cute_21.webp"),
+        ThemeItem("Pearl Pink Bear", "Cute Plush", "🤍", "#F6D5DC", "#B1999E", "#FCF0F2", "#14532D", premium = true, accent = "#AD1457", decorations = "🤍 ✨ 🌸 ⭐", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#EAD9B8", mascot = "🧸", imageAsset = "cute_22.webp"),
+        ThemeItem("Sky Blue Penguin", "Cute Plush", "🐧", "#6EC1E8", "#4F8BA7", "#CDEAF8", "#1A1A1A", premium = true, accent = "#1565C0", decorations = "❄️ ⛄ ⭐ ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐧", imageAsset = "cute_23.webp"),
+        ThemeItem("Mint Panda", "Cute Plush", "🐼", "#7FD1BE", "#5B9689", "#D9F5EC", "#14532D", premium = true, accent = "#C62828", decorations = "🌿 🎄 ⭐ ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐼", imageAsset = "cute_24.webp"),
+        ThemeItem("Lavender Kitty", "Cute Plush", "🐱", "#B79CED", "#8470AB", "#E9DFFB", "#1A1A1A", premium = true, accent = "#6A1B9A", decorations = "🌸 🎀 ☁️ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FBD3E0", mascot = "🐱", imageAsset = "cute_25.webp"),
+        ThemeItem("Red Cream Reindeer", "Cute Plush", "🦌", "#C62828", "#8F1D1D", "#F3C2C2", "#1A1A1A", premium = true, accent = "#14532D", decorations = "🎄 ⭐ ❄️ 🎁", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🦌", imageAsset = "cute_26.webp"),
+        ThemeItem("Navy Night Fox", "Cute Plush", "🦊", "#1E3A6E", "#162A4F", "#B9CBE8", "#B8860B", premium = true, accent = "#D97706", decorations = "🌙 ⭐ ☁️ ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🦊", imageAsset = "cute_27.webp"),
+        ThemeItem("Deep Green Snowman", "Cute Plush", "⛄", "#14532D", "#0E3C20", "#BFE3C6", "#14532D", premium = true, accent = "#C62828", decorations = "⛄ ❄️ 🎄 ⭐", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "⛄", imageAsset = "cute_28.webp"),
+        ThemeItem("Cream Teddy", "Cute Plush", "🧸", "#EAD9B8", "#A89C84", "#F7EEDD", "#14532D", premium = true, accent = "#B45309", decorations = "🧸 🍯 🌼 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#E4C08A", mascot = "🧸", imageAsset = "cute_29.webp"),
+        ThemeItem("Purple Bunny", "Cute Plush", "🐰", "#7C3AED", "#592AAB", "#DDD6FE", "#1A1A1A", premium = true, accent = "#4A148C", decorations = "🐰 🌙 ⭐ ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FBD3E0", mascot = "🐰", imageAsset = "cute_30.webp"),
+        ThemeItem("White Kitten", "Cute Plush", "🐱", "#FAF7F0", "#B4B2AD", "#FDFBF7", "#1A1A1A", premium = true, accent = "#C62828", decorations = "🐱 🎀 💗 ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FBD3E0", mascot = "🐱", imageAsset = "cute_31.webp"),
+        ThemeItem("Teal Whale", "Cute Plush", "🐳", "#14919B", "#0E6870", "#BDE8EC", "#1A1A1A", premium = true, accent = "#004D5A", decorations = "🐳 🌊 🐚 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐳", imageAsset = "cute_32.webp"),
+        ThemeItem("Orange Fox", "Cute Plush", "🦊", "#F08A3C", "#AD632B", "#FBE0C8", "#1A1A1A", premium = true, accent = "#BF360C", decorations = "🦊 🍂 🍁 ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🦊", imageAsset = "cute_33.webp"),
+        ThemeItem("Mustard Bear", "Cute Plush", "🧸", "#D9A62E", "#9C7821", "#F2DFAC", "#1A1A1A", premium = true, accent = "#7A4A00", decorations = "🧸 🍯 🌻 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🧸", imageAsset = "cute_34.webp"),
+        ThemeItem("Emerald Panda", "Cute Plush", "🐼", "#0E9F6E", "#0A724F", "#BDEBD6", "#14532D", premium = true, accent = "#065F46", decorations = "💚 🌿 ⭐ ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐼", imageAsset = "cute_35.webp"),
+        ThemeItem("Burgundy Reindeer", "Cute Plush", "🦌", "#8E2A3C", "#661E2B", "#E8C4CC", "#1A1A1A", premium = true, accent = "#4A0E1C", decorations = "🍷 ⭐ 🎀 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🦌", imageAsset = "cute_36.webp"),
+        ThemeItem("Ice Blue Penguin", "Cute Plush", "🧊", "#BAE6FD", "#86A6B6", "#E3F3FE", "#1A1A1A", premium = true, accent = "#0277BD", decorations = "🧊 ❄️ ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐧", imageAsset = "cute_37.webp"),
+        ThemeItem("Chocolate Teddy", "Cute Plush", "🍫", "#7B4A2B", "#59351F", "#E4C8B0", "#1A1A1A", premium = true, accent = "#4E2A14", decorations = "🍫 🧸 💗 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🧸", imageAsset = "cute_38.webp"),
+        ThemeItem("Sage Lamb", "Cute Plush", "🌿", "#A8C3A0", "#798C73", "#DCEBD6", "#14532D", premium = true, accent = "#2E7D4F", decorations = "🌿 🍃 ⭐ ✨", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐑", imageAsset = "cute_39.webp"),
+        ThemeItem("Indigo Owl", "Cute Plush", "🦉", "#3F4FA8", "#2D3979", "#C3CAF0", "#1A1A1A", premium = true, accent = "#1A237E", decorations = "🦉 🌙 ⭐ ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🦉", imageAsset = "cute_40.webp"),
+        ThemeItem("Turquoise Whale", "Cute Plush", "🐳", "#2BB3A3", "#1F8175", "#BDEBE4", "#1A1A1A", premium = true, accent = "#00695C", decorations = "🐳 🌊 ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐳", imageAsset = "cute_41.webp"),
+        ThemeItem("Lemon Bunny", "Cute Plush", "🍋", "#F2D24B", "#AE9736", "#FAEDB0", "#1A1A1A", premium = true, accent = "#B45309", decorations = "🍋 🌼 ⭐ ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐰", imageAsset = "cute_42.webp"),
+        ThemeItem("Charcoal Cat", "Cute Plush", "🐱", "#3A3F4A", "#2A2D35", "#C9CBD6", "#1A1A1A", premium = true, accent = "#C62828", decorations = "🖤 ⭐ ✨ 🌙", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐱", imageAsset = "cute_43.webp"),
+        ThemeItem("Plum Kitty", "Cute Plush", "💜", "#7E3A7E", "#5B2A5B", "#E3C6E3", "#1A1A1A", premium = true, accent = "#4A145A", decorations = "💜 ⭐ 🎀 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐱", imageAsset = "cute_44.webp"),
+        ThemeItem("Aqua Whale", "Cute Plush", "🫧", "#6FD3E7", "#5098A6", "#D2F2F9", "#1A1A1A", premium = true, accent = "#0277BD", decorations = "🫧 🌊 ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐳", imageAsset = "cute_45.webp"),
+        ThemeItem("Maroon Reindeer", "Cute Plush", "🦌", "#6E1423", "#4F0E19", "#E3B7BE", "#1A1A1A", premium = true, accent = "#3E0A13", decorations = "🍷 ⭐ 🎀 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#F2D38A", mascot = "🦌", imageAsset = "cute_46.webp"),
+        ThemeItem("Forest Fox", "Cute Plush", "🌲", "#1E5631", "#163E23", "#BFE3C6", "#14532D", premium = true, accent = "#C62828", decorations = "🌲 ❄️ ⭐ 🎄", font = "Fredoka", gradientDir = 2, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🦊", imageAsset = "cute_47.webp"),
+        ThemeItem("Apricot Teddy", "Cute Plush", "🧸", "#F2B880", "#AE845C", "#FBE3D0", "#1A1A1A", premium = true, accent = "#B45309", decorations = "🧸 🍯 🌼 ✨", font = "Fredoka", gradientDir = 3, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🧸", imageAsset = "cute_48.webp"),
+        ThemeItem("Slate Lamb", "Cute Plush", "🐑", "#5A6B84", "#414D5F", "#CBD6E6", "#1A1A1A", premium = true, accent = "#D97706", decorations = "🐑 ☁️ ⭐ ✨", font = "Fredoka", gradientDir = 0, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🐑", imageAsset = "cute_49.webp"),
+        ThemeItem("Golden Garland Bear", "Cute Plush", "⭐", "#D97706", "#9C5604", "#F5DEB0", "#1A1A1A", premium = true, accent = "#8E2A3C", decorations = "⭐ 🎄 🔔 ✨", font = "Fredoka", gradientDir = 1, keyStyle = "Plush", altKeyColor = "#FFF8EE", mascot = "🧸", imageAsset = "cute_50.webp")
+    )
+
     private fun blendHex(hex: String, other: String, ratio: Float): String {
         fun channel(value: String, start: Int): Int =
             value.substring(start, start + 2).toInt(16)
@@ -438,9 +501,14 @@ object Themes {
      * the app previews (grid/dialog/Mine/DIY) and the real keyboard, so
      * preview and keyboard always match.
      */
+    private val numberColorCache = HashMap<String, String>()
+
     fun numberRowColorHex(theme: ThemeItem): String {
         // v11 Fancy plush: exact reference number colour (accent).
         if (theme.imageAsset.isNotEmpty()) return theme.accent
+        // v18: cached — was indexOfFirst over all themes + HSV math
+        // for every number key on every keyboard build.
+        numberColorCache[theme.name]?.let { return it }
         val index = allThemes.indexOfFirst { it.name == theme.name }
             .coerceAtLeast(0)
         val accentHsv = rgbToHsv(hexToRgb(theme.accent))
@@ -454,7 +522,9 @@ object Themes {
         val saturation = 0.70 + ((index * 29) % 27) / 100.0
         val value = 0.76 + ((index * 17) % 22) / 100.0
         val rgb = hsvToRgb(hue, saturation, value)
-        return String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2])
+        val hex = String.format("#%02X%02X%02X", rgb[0], rgb[1], rgb[2])
+        numberColorCache[theme.name] = hex
+        return hex
     }
 
     /** Readable digit colour on top of [numberRowColorHex]. */

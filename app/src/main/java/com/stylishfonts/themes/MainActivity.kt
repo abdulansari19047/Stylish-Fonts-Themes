@@ -428,7 +428,7 @@ class MainActivity : Activity() {
 
         // DIY Keyboard entry (v4): backgrounds, colours, sizes, effects.
         contentLayout.addView(Button(this).apply {
-            text = "🎨 DIY Keyboard — make your own keyboard"
+            text = "🎨 Customize Keyboard — make your own keyboard"
             textSize = 16f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
@@ -530,7 +530,7 @@ class MainActivity : Activity() {
         try {
             startActivity(Intent(this, DiyActivity::class.java))
         } catch (e: Exception) {
-            Toast.makeText(this, "DIY Keyboard could not open.", Toast.LENGTH_LONG)
+            Toast.makeText(this, "Customize Keyboard could not open.", Toast.LENGTH_LONG)
                 .show()
         }
     }
@@ -937,7 +937,7 @@ class MainActivity : Activity() {
         // v12: DIY must start from THIS theme — apply it first, then
         // open DIY so every aspect (bg/font/shape/number) matches.
         view.addView(Button(this).apply {
-            text = "🎨 DIY with this theme"
+            text = "🎨 Customize with this theme"
             setOnClickListener {
                 applyThemeSelection(theme)
                 try {
@@ -947,7 +947,7 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     Toast.makeText(
                         this@MainActivity,
-                        "DIY Keyboard could not open.",
+                        "Customize Keyboard could not open.",
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -1374,7 +1374,7 @@ class MainActivity : Activity() {
         })
         selectedCard.addView(themeRow)
         selectedCard.addView(Button(this).apply {
-            text = "🎨 DIY Keyboard — background, colours, sizes"
+            text = "🎨 Customize Keyboard — background, colours, sizes"
             textSize = 15f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
@@ -1397,7 +1397,7 @@ class MainActivity : Activity() {
         if (myKeyboards.length() == 0) {
             contentLayout.addView(emptyText(
                 "No saved keyboards yet. Make your perfect keyboard in " +
-                    "DIY, tap \"Save to My Keyboards\", and it will stay " +
+                     "Customize, tap \"Save to My Keyboards\", and it will stay " +
                     "here forever — tap it any time to apply instantly."
             ))
         } else {
@@ -1566,7 +1566,7 @@ class MainActivity : Activity() {
         ) { showHowToChangeKeyboardDialog() })
         keyboardCard.addView(divider())
         keyboardCard.addView(settingRow(
-            "🎨", "DIY Keyboard",
+            "🎨", "Customize Keyboard",
             "Background photo, colours, font & keyboard size, effects, sounds"
         ) { openDiy() })
         keyboardCard.addView(divider())
@@ -1728,7 +1728,7 @@ class MainActivity : Activity() {
             .setMessage(
                 "Premium will arrive in a later update.\n\n" +
                     "Right now EVERYTHING is free — all themes, all fonts, " +
-                    "all styles and DIY. No coins, no locks, no waiting."
+                    "all styles and Customize. No coins, no locks, no waiting."
             )
             .setPositiveButton("OK", null)
             .show()
