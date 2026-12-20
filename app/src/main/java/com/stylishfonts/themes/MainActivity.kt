@@ -642,6 +642,9 @@ class MainActivity : Activity() {
      * asset) falls back to the live keyboardPreview.
      */
     private fun bakedFancyPreview(theme: ThemeItem): View? {
+        // v31: baked cards show old coloured keys; live preview
+        // (white keys on coloured fur) must match IME/Customize.
+        if (PlushImages.isPlushTheme(theme)) return null
         if (theme.imageAsset.isEmpty()) return null
         val bitmap = PlushImages.bitmap(
             this, PlushImages.previewAsset(theme.imageAsset), maxWidth = 900
@@ -700,9 +703,9 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             // v9 Fancy: real plush image background (fallback gradient).
             background = PlushImages.drawable(
-                this@MainActivity, theme.imageAsset, dp(22).toFloat()
+                this@MainActivity, PlushImages.furBackgroundAsset(theme), dp(22).toFloat() // v30 fur bg
             ) ?: bg
-            setPadding(dp(8), dp(6), dp(8), dp(8))
+            setPadding(dp(14), dp(10), dp(14), dp(12)) // v31 wide fur border
             elevation = dp(2).toFloat()
         }
         // Decoration strip on top (theme emoji art). Skipped for plush
@@ -815,11 +818,13 @@ class MainActivity : Activity() {
     ): TextView {
         val plush = theme.keyStyle == "Plush"
         // v11 Fancy: red accent char keys (W, G).
-        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+        val fancyRed = false && theme.category == "Fancy Keyboard" // v30 single && !accentRow &&
             (label == "W" || label == "G")
-        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
+        val cuteAccent = false && theme.category == "Cute Plush" // v30 single && !accentRow &&
             (label == "W" || label == "G")
-        val keyColor = if (fancyRed) {
+        val keyColor = if (PlushImages.isPlushTheme(theme)) {
+            PlushImages.singleKeyColor(theme) // v30 all same incl number
+        } else if (fancyRed) {
             Color.parseColor("#C61E2D")
         } else if (cuteAccent) {
             PlushImages.cuteAccentColor(theme)
@@ -889,7 +894,9 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (fancyRed) {
+                if (PlushImages.isPlushTheme(theme)) {
+                    PlushImages.DARK_LETTER // v31 dark on white keys
+                } else if (fancyRed) {
                     Color.WHITE
                 } else if (cuteAccent) {
                     Color.parseColor("#3A2430")
@@ -899,7 +906,7 @@ class MainActivity : Activity() {
                     Color.parseColor(theme.keyTextColor)
                 }
             )
-            background = if (theme.category == "Cute Plush" && plush)
+            background = if (PlushImages.isPlushTheme(theme)) // v31 thick white
                 PlushImages.plushKey(keyColor, Color.parseColor(theme.accent),
                     dp(9).toFloat())
             else gloss
@@ -907,7 +914,7 @@ class MainActivity : Activity() {
             ellipsize = null
             elevation = dp(2).toFloat()
             layoutParams = LinearLayout.LayoutParams(0, dp(heightDp), weight).apply {
-                setMargins(dp(1), dp(1), dp(1), dp(1))
+                setMargins(dp(3), dp(3), dp(3), dp(3)) // v31 wide fur gaps
             }
         }
     }

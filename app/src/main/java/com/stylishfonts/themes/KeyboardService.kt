@@ -204,7 +204,13 @@ class KeyboardService : InputMethodService() {
             // inset showed plush-image side banners the card does
             // not have; user: apply -> keyboard/Customize must be
             // exactly the card, nothing extra at the sides.
-            setPadding(dp(6), dp(2), dp(6), dp(6))
+            // v31 reference proportions: wide fur border around
+            // small square keys (plush-backgrounds-sample-2).
+            if (PlushImages.isPlushTheme(theme)) {
+                setPadding(dp(14), dp(8), dp(14), dp(14))
+            } else {
+                setPadding(dp(8), dp(4), dp(8), dp(8))
+            }
         }
         root.background = keyboardBackground(theme, bgType, bgBrightness, prefs)
         // v6 compact top toolbar: Aa | clear-copied-text |
@@ -245,7 +251,7 @@ class KeyboardService : InputMethodService() {
                     for ((digitIndex, digit) in "1234567890".withIndex()) {
                         val label = digit.toString()
                         numRow.addView(key(
-                            label, theme, keyTypeface, 44, 1f,
+                            label, theme, keyTypeface, 46, 1f,
                             accentRow = true, keyIndex = digitIndex
                         ) { commit(label) })
                     }
@@ -257,11 +263,11 @@ class KeyboardService : InputMethodService() {
                     else -> listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
                 }
                 root.addView(keyRow(
-                    rows[0].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
+                    rows[0].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 58,
                     rowIndex = 1
                 ) { commit(if (shifted) it.uppercase() else it.lowercase(), styled = true); afterLetterTyped() })
                 root.addView(keyRow(
-                    rows[1].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 54,
+                    rows[1].map { displayLetter(it, fancyTheme) }, theme, keyTypeface, 58,
                     sidePaddingDp = if (rows[1].length < 10) 14 else 2,
                     rowIndex = 2
                 ) { commit(if (shifted) it.uppercase() else it.lowercase(), styled = true); afterLetterTyped() })
@@ -275,7 +281,7 @@ class KeyboardService : InputMethodService() {
                         ShiftState.ONE -> "⬆"
                         ShiftState.OFF -> "⇧"
                     },
-                    theme, keyTypeface, 54, 1.5f,
+                    theme, keyTypeface, 58, 1.5f,
                     highlighted = shifted, functionKey = true
                 ) {
                     val now = System.currentTimeMillis()
@@ -641,7 +647,7 @@ class KeyboardService : InputMethodService() {
             }
         }
         // v9 Fancy: plush image background (DIY picks above still win).
-        PlushImages.drawable(this, theme.imageAsset, 0f, bgBrightness)
+        PlushImages.drawable(this, PlushImages.furBackgroundAsset(theme), 0f, bgBrightness) // v30 deep fur bg, visible between keys
             ?.let { return it }
         return GradientDrawable(
             orientation,
@@ -703,19 +709,21 @@ class KeyboardService : InputMethodService() {
     ): TextView {
         // v11 Fancy plush: red accent char keys (W, G) + red function
         // keys (shift, delete, enter) like the reference.
-        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+        val fancyRed = false && theme.category == "Fancy Keyboard" // v30 single colour && !accentRow &&
             keyColorOverride == null && diyKeyColor.isEmpty() &&
             (label == "W" || label == "G" || label == "w" || label == "g" ||
                 label == "⇧" || label == "⬆" || label == "⇪" ||
                 label == "⌫" || label == "⏎")
         // v19 Cute Plush: gentle accent keys (soft theme accent),
         // never forced red like Fancy.
-        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
+        val cuteAccent = false && theme.category == "Cute Plush" // v30 single colour && !accentRow &&
             keyColorOverride == null && diyKeyColor.isEmpty() &&
             (label == "W" || label == "G" || label == "w" || label == "g" ||
                 label == "⇧" || label == "⬆" || label == "⇪" ||
                 label == "⌫" || label == "⏎")
-        val keyColor = if (fancyRed) {
+        val keyColor = if (PlushImages.isPlushTheme(theme) && keyColorOverride == null) {
+            PlushImages.WHITE_KEY // v31 always white, DIY colour cannot recolour plush buttons
+        } else if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), diyKbBrightness)
         } else if (cuteAccent) {
             DiyPrefs.adjustBrightness(PlushImages.cuteAccentColor(theme), diyKbBrightness)
@@ -762,7 +770,7 @@ class KeyboardService : InputMethodService() {
             themeShape
         }
         val radiusDp = when (effectiveShape) {
-            "Plush" -> 10 // v21 puffier rounded-square like sample
+            "Plush" -> 10 // v31 small square puffy like reference
             "Square" -> 2
             "Pill" -> 24
             "Rounded" -> 10
@@ -789,7 +797,7 @@ class KeyboardService : InputMethodService() {
                 cornerRadius = dp(radiusDp).toFloat()
                 setColor(
                     if (highlighted) {
-                        blend(keyColor, Color.parseColor(theme.accent), 0.45f)
+                        blend(keyColor, if (PlushImages.isPlushTheme(theme)) PlushImages.NEUTRAL_EDGE else Color.parseColor(theme.accent), 0.45f)
                     } else {
                         keyColor
                     }
@@ -803,7 +811,7 @@ class KeyboardService : InputMethodService() {
                     if (theme.keyStyle == "Plush") 0.35f else 0.55f
                 ),
                 if (highlighted) {
-                    blend(keyColor, Color.parseColor(theme.accent), 0.45f)
+                    blend(keyColor, if (PlushImages.isPlushTheme(theme)) PlushImages.NEUTRAL_EDGE else Color.parseColor(theme.accent), 0.45f)
                 } else {
                     keyColor
                 }
@@ -824,12 +832,12 @@ class KeyboardService : InputMethodService() {
         val pressed = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(radiusDp).toFloat()
-            setColor(blend(keyColor, Color.parseColor(theme.accent), 0.55f))
+            setColor(blend(keyColor, if (PlushImages.isPlushTheme(theme)) PlushImages.NEUTRAL_EDGE else Color.parseColor(theme.accent), 0.55f))
         }
         // v20 Cute Plush: plush-textured key (fur/stitch/shadow)
         // over the blurred sample scene, colours from the theme.
         val normalDrawable: android.graphics.drawable.Drawable =
-            if (theme.category == "Cute Plush" && look == "Plush")
+            if (PlushImages.isPlushTheme(theme)) // v31 always thick white puffy
                 PlushImages.plushKey(keyColor, Color.parseColor(theme.accent),
                     dp(radiusDp).toFloat())
             else normal
@@ -866,7 +874,10 @@ class KeyboardService : InputMethodService() {
             gravity = Gravity.CENTER
             typeface = keyTypeface
             setTextColor(
-                if (diyTextColor.isNotEmpty() && textColorOverride == null) {
+                if (PlushImages.isPlushTheme(theme) && !diyTextOnlyKeys &&
+                    textColorOverride == null) {
+                    PlushImages.DARK_LETTER // v31 dark on white keys
+                } else if (diyTextColor.isNotEmpty() && textColorOverride == null) {
                     DiyPrefs.parseColorOr(diyTextColor, Color.WHITE)
                 } else if (fancyRed) {
                     Color.WHITE
@@ -907,10 +918,22 @@ class KeyboardService : InputMethodService() {
                     else Color.argb(220, 255, 255, 255)
                 )
             }
+            val effectiveHeightDp = if (PlushImages.isPlushTheme(theme)) {
+                // v31 reference: small square keys, wide fur gaps
+                when {
+                    accentRow -> 40
+                    heightDp >= 54 -> 48
+                    else -> heightDp
+                }
+            } else heightDp
             layoutParams = LinearLayout.LayoutParams(
-                0, dp((heightDp * diyHeightScale).toInt().coerceAtLeast(28)), weight
+                0, dp((effectiveHeightDp * diyHeightScale).toInt().coerceAtLeast(28)), weight
             ).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+                if (PlushImages.isPlushTheme(theme)) {
+                    setMargins(dp(5), dp(5), dp(5), dp(5)) // wide fur gaps
+                } else {
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
             }
             setOnClickListener { view ->
                 playClickIfEnabled(functionKey)

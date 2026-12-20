@@ -302,21 +302,25 @@ object DiyPrefs {
         "Smiling Hearts" to "🥰"
     )
 
-    // v8: 35 typing sounds (user request: total 30-35). Every option
+    // v26: 39 typing sounds (None + 38 pleasant, no gimmicks).
+    // Every option
     // previews on tap in DIY and sounds different (KeyboardSounds maps
     // each name to its own tone + length).
     val sounds: List<Pair<String, String>> = listOf(
-        "None" to "🚫", "Click" to "⌨️", "Pop" to "🎈", "Piano" to "🎹",
-        "Water" to "💧", "Bird" to "🐦", "Camera" to "📷",
-        "Guitar" to "🎸", "Drum" to "🥁", "Bell" to "🔔",
-        "Chime" to "🎐", "Bubble" to "💭", "Whistle" to "🎵",
-        "Cat" to "🐱", "Dog" to "🐶", "Duck" to "🦆", "Frog" to "🐸",
-        "Clock" to "🕐", "Coins" to "🪙", "Magic" to "🪄",
-        "Sparkle" to "✨", "Laser" to "⚡", "Robot" to "🤖",
-        "Retro" to "🕹️", "Arcade" to "🎮", "Typewriter" to "⌨️",
-        "Soft Tap" to "☁️", "Deep Tap" to "🥁", "High Tap" to "🔺",
-        "Marimba" to "🎶", "Xylophone" to "🎼", "Flute" to "🎋",
-        "Harp" to "🎻", "Trumpet" to "🎺", "Violin" to "🎻"
+        "None" to "🚫", "Click" to "⌨️", "Soft Pop" to "🎈",
+        "Mechanical Thock" to "⌨️", "Creamy Switch" to "🍦",
+        "Bubble Pop" to "💭", "Water Drop" to "💧", "Glass Tap" to "🥂",
+        "Wooden Tap" to "🪵", "Soft Tap" to "☁️", "Deep Tap" to "🥁",
+        "High Tap" to "🔺", "Typewriter Soft" to "⌨️", "Piano Soft" to "🎹",
+        "Marimba" to "🎶", "Xylophone Soft" to "🎼", "Bell Soft" to "🔔",
+        "Chime" to "🎐", "Harp Soft" to "🎻", "Flute Soft" to "🎋",
+        "Guitar Soft" to "🎸", "Bird Soft" to "🐦", "Sparkle" to "✨",
+        "Crystal" to "💎", "Coin Soft" to "🪙", "Camera Soft" to "📷",
+        "Clock Tick" to "🕐", "Finger Snap" to "👌", "Rain Drop" to "🌧️",
+        "Pebble Tap" to "🪨", "Velvet Tap" to "🧸", "Bamboo Tap" to "🎍",
+        "Ceramic Tap" to "🏺", "Paper Tap" to "📄", "Dream Pop" to "🌙",
+        "Coconut Knock" to "🥥", "Soft Drum Pad" to "🥁",
+        "Steel Tongue Drum" to "🛸", "Cork Pop" to "🍾"
     )
 
     /** v8: how the typing effect moves (user: fly / spin / side...). */
@@ -348,6 +352,32 @@ object DiyPrefs {
         "Pastel Bokeh" to "bg_15.webp", "Glitter Gold" to "bg_16.webp",
         "Watercolor Flowers" to "bg_17.webp", "Cute Bears" to "bg_18.webp",
         "Ocean Boat" to "bg_19.webp", "Galaxy Castle" to "bg_20.webp"
+    )
+
+
+    // v27: 20 plush/cotton fur backgrounds (user-approved sample),
+    // assets plushbg_01.webp .. plushbg_20.webp, fur-texture images.
+    val plushBackgrounds: List<Pair<String, String>> = listOf(
+        "Plush Pink" to "plushbg_01.webp",
+        "Plush Baby Pink" to "plushbg_02.webp",
+        "Plush Hot Pink" to "plushbg_03.webp",
+        "Plush Cream" to "plushbg_04.webp",
+        "Plush Mint" to "plushbg_05.webp",
+        "Plush Sky Blue" to "plushbg_06.webp",
+        "Plush Lavender" to "plushbg_07.webp",
+        "Plush Red" to "plushbg_08.webp",
+        "Plush Deep Green" to "plushbg_09.webp",
+        "Plush Navy" to "plushbg_10.webp",
+        "Plush Peach" to "plushbg_11.webp",
+        "Plush White" to "plushbg_12.webp",
+        "Plush Rose" to "plushbg_13.webp",
+        "Plush Coral" to "plushbg_14.webp",
+        "Plush Turquoise" to "plushbg_15.webp",
+        "Plush Purple" to "plushbg_16.webp",
+        "Plush Chocolate" to "plushbg_17.webp",
+        "Plush Grey" to "plushbg_18.webp",
+        "Plush Yellow" to "plushbg_19.webp",
+        "Plush Black" to "plushbg_20.webp"
     )
 
     // ------------------------------------------------ v5 scenic backgrounds

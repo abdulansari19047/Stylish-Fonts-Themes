@@ -13,8 +13,8 @@ android {
         applicationId = "com.stylishfonts.themes"
         minSdk = 26
         targetSdk = 36
-        versionCode = 24
-        versionName = "3.3"
+        versionCode = 31
+        versionName = "4.0"
     }
 
     // Permanent test signing (v5): when the workflow provides the

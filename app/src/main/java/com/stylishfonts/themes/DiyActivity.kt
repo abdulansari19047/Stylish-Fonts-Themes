@@ -659,7 +659,7 @@ class DiyActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             // v18: same inset for every theme (v13 wide Fancy inset
             // showed side banners not on the card; removed).
-            setPadding(dp(8), dp(6), dp(8), dp(8))
+            setPadding(dp(14), dp(10), dp(14), dp(12)) // v31 wide fur border
             elevation = dp(3).toFloat()
         }
         // Background.
@@ -723,7 +723,7 @@ class DiyActivity : Activity() {
             // v9 Fancy: plush image is the theme background; any DIY
             // background the user picks above still wins over it.
             else -> box.background = PlushImages.drawable(
-                this, theme.imageAsset, dp(16).toFloat(), bgBrightness
+                this, PlushImages.furBackgroundAsset(theme), dp(16).toFloat(), bgBrightness // v30 fur bg
             ) ?: themeGradient(theme)
         }
         val plushImageBg = bgType == "theme" && theme.imageAsset.isNotEmpty()
@@ -864,13 +864,15 @@ class DiyActivity : Activity() {
         // v12: "Theme" shape = applied theme's exact key look.
         val themeShape = if (keyShape == "Theme") theme.keyStyle else keyShape
         // v11 Fancy: red accent char keys (W, G) unless user key colour.
-        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+        val fancyRed = false && theme.category == "Fancy Keyboard" // v30 single && !accentRow &&
             keyColor.isEmpty() && (label == "W" || label == "G" ||
                 label == "⇧" || label == "⌫" || label == "⏎")
-        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
+        val cuteAccent = false && (theme.category == "Cute Plush" || theme.category == "Fancy Keyboard") && !accentRow &&
             keyColor.isEmpty() && (label == "W" || label == "G" ||
                 label == "⇧" || label == "⌫" || label == "⏎")
-        val baseKey = if (fancyRed) {
+        val baseKey = if (PlushImages.isPlushTheme(theme)) {
+            PlushImages.WHITE_KEY // v31 always white buttons
+        } else if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), kbBrightness)
         } else if (cuteAccent) {
             DiyPrefs.adjustBrightness(PlushImages.cuteAccentColor(theme), kbBrightness)
@@ -886,7 +888,7 @@ class DiyActivity : Activity() {
         } else {
             // Colour must not change with key style: alternating
             // plush colours belong to the THEME, not selected shape.
-            if (theme.category == "Cute Plush" && keyColor.isEmpty()) {
+            if ((theme.category == "Cute Plush" || theme.category == "Fancy Keyboard") && keyColor.isEmpty()) {
                 DiyPrefs.adjustBrightness(
                     PlushImages.cuteKeyColor(theme, keyIndex, rowIndex),
                     kbBrightness
@@ -968,7 +970,9 @@ class DiyActivity : Activity() {
             gravity = Gravity.CENTER
             typeface = typefaceFor(fontName)
             setTextColor(
-                if (textColor.isNotEmpty()) {
+                if (PlushImages.isPlushTheme(theme) && !textOnlyKeys) {
+                    PlushImages.DARK_LETTER // v31 dark on white keys
+                } else if (textColor.isNotEmpty()) {
                     DiyPrefs.parseColorOr(textColor, Color.WHITE)
                 } else if (fancyRed) {
                     Color.WHITE
@@ -995,8 +999,7 @@ class DiyActivity : Activity() {
             // gone, only the letter text over the background, with a
             // contrasting shadow so it stays readable on any image.
             background = if (textOnlyKeys) null
-            else if (theme.category == "Cute Plush" &&
-                effectiveShape == "Plush")
+            else if (PlushImages.isPlushTheme(theme)) // v31 thick white
                 PlushImages.plushKey(baseKey, Color.parseColor(theme.accent), radius)
             else bg
             if (textOnlyKeys) {
@@ -1015,7 +1018,7 @@ class DiyActivity : Activity() {
             maxLines = 2
             includeFontPadding = false
             layoutParams = LinearLayout.LayoutParams(0, dp(height), weight).apply {
-                setMargins(dp(2), dp(2), dp(2), dp(2))
+                setMargins(dp(4), dp(4), dp(4), dp(4)) // v31 wide fur gaps
             }
         }
     }
@@ -1085,7 +1088,8 @@ class DiyActivity : Activity() {
             bgType = "theme"; refreshPreview(); refreshTabContent()
         })
         tabContent.addView(row)
-        buildImageBackgrounds()
+        buildImageBackgrounds("Plush backgrounds", DiyPrefs.plushBackgrounds)
+        buildImageBackgrounds("New backgrounds", DiyPrefs.imageBackgrounds)
         buildScenicBackgrounds()
         tabContent.addView(sectionTitle("Colour backgrounds"))
         var i = 0
@@ -1137,13 +1141,12 @@ class DiyActivity : Activity() {
     }
 
 
-    /** v24: 20 real image backgrounds (approved sample styles). */
-    private fun buildImageBackgrounds() {
+    /** v24/v27: real image backgrounds (approved sample styles). */
+    private fun buildImageBackgrounds(title: String, images: List<Pair<String, String>>) {
         tabContent.addView(sectionTitle(
-            "New backgrounds (${DiyPrefs.imageBackgrounds.size})"
+            "$title (${images.size})"
         ))
         var i = 0
-        val images = DiyPrefs.imageBackgrounds
         while (i < images.size) {
             val gridRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL

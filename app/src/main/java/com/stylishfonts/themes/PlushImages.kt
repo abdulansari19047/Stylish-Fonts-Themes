@@ -30,6 +30,12 @@ object PlushImages {
 
     private val cache = HashMap<String, Bitmap?>()
 
+    /** v31 user rule: plush buttons are ALWAYS white/cream-white,
+     *  background carries the colour (deep cotton fur). */
+    val WHITE_KEY: Int = Color.parseColor("#FFF8EE")
+    val DARK_LETTER: Int = Color.parseColor("#2B2118")
+    val NEUTRAL_EDGE: Int = Color.parseColor("#D8D0C2")
+
     /** v10 baked preview asset for a Fancy background asset. */
     fun previewAsset(imageAsset: String): String = when {
         imageAsset.isEmpty() -> ""
@@ -46,7 +52,8 @@ object PlushImages {
     /** v20 plush-textured key: gradient + fur strokes + stitch +
      *  shadow, never flat colour. Colours come from the theme. */
     fun plushKey(color: Int, accent: Int, radiusPx: Float): Drawable =
-        PlushKeyDrawable(color, accent, radiusPx)
+        // v31: neutral cream edge/stitch, never theme-coloured tint
+        PlushKeyDrawable(color, NEUTRAL_EDGE, radiusPx)
 
     fun blend(c: Int, o: Int, f: Float): Int = Color.rgb(
         (Color.red(c) + (Color.red(o) - Color.red(c)) * f).toInt(),
@@ -57,18 +64,48 @@ object PlushImages {
      *  so all three match the sample: cream/white keys alternating
      *  with deeper theme-tinted keys (sample look), never uniform. */
     fun cuteKeyColor(theme: ThemeItem, keyIndex: Int, rowIndex: Int): Int =
-        if ((keyIndex + rowIndex) % 2 == 0) {
-            blend(Color.parseColor("#FFF6EC"),
-                Color.parseColor(theme.bgStart), 0.16f)
-        } else {
-            blend(Color.parseColor(theme.keyColor),
-                Color.parseColor(theme.bgStart), 0.38f)
-        }
+        singleKeyColor(theme) // v30 single colour, no alternating
 
     /** v21 soft accent for W/G/function keys (sample gentle accent,
      *  not the saturated dark block of v20). */
-    fun cuteAccentColor(theme: ThemeItem): Int =
-        blend(Color.parseColor(theme.accent), Color.WHITE, 0.38f)
+    fun cuteAccentColor(theme: ThemeItem): Int = WHITE_KEY // v31 no coloured buttons
+
+
+    /** v31: coloured deep cotton-fur background nearest the theme
+     *  hue. Light/cream/white fur is excluded: buttons are white,
+     *  so the background must carry a clear colour (pink/blue/
+     *  green/red/purple...) with strong contrast behind them. */
+    fun furBackgroundAsset(theme: ThemeItem): String {
+        val palette = listOf(
+            "#F27AA5" to "plushbg_01.webp", "#EC407A" to "plushbg_03.webp",
+            "#5FA8D3" to "plushbg_06.webp", "#9B7EDE" to "plushbg_07.webp",
+            "#D32F2F" to "plushbg_08.webp", "#14532D" to "plushbg_09.webp",
+            "#1E3A6E" to "plushbg_10.webp", "#E88CA0" to "plushbg_13.webp",
+            "#F8836B" to "plushbg_14.webp", "#14919B" to "plushbg_15.webp",
+            "#7C3AED" to "plushbg_16.webp", "#7B4B2A" to "plushbg_17.webp",
+            "#23232D" to "plushbg_20.webp")
+        fun hsv(c: Int): FloatArray {
+            val out = FloatArray(3); Color.colorToHSV(c, out); return out
+        }
+        val bgHsv = hsv(Color.parseColor(theme.bgStart))
+        val accentHsv = hsv(Color.parseColor(theme.accent))
+        // Pale theme backgrounds have unreliable hue: use accent.
+        val source = if (bgHsv[1] < 0.25f) accentHsv else bgHsv
+        return palette.minByOrNull { (hex, _) ->
+            val c = hsv(Color.parseColor(hex))
+            var hd = kotlin.math.abs(c[0] - source[0])
+            if (hd > 180f) hd = 360f - hd
+            hd + kotlin.math.abs(c[1] - source[1]) * 40f
+        }!!.second
+    }
+
+    /** v31 user: ALL plush keys WHITE/cream-white always, every
+     *  theme, incl number/function keys. Colour lives in the fur
+     *  background only; no coloured buttons. */
+    fun singleKeyColor(theme: ThemeItem): Int = WHITE_KEY
+
+    fun isPlushTheme(theme: ThemeItem): Boolean =
+        theme.category == "Cute Plush" || theme.category == "Fancy Keyboard"
 
     private class PlushKeyDrawable(
         private val color: Int, private val accent: Int,
@@ -81,44 +118,59 @@ object PlushImages {
             (Color.blue(c) + (Color.blue(o) - Color.blue(c)) * f).toInt())
         override fun draw(canvas: Canvas) {
             val b = bounds; if (b.width() <= 0 || b.height() <= 0) return
-            val r = RectF(b.left + 1f, b.top + 1f, b.right - 1f, b.bottom - 4f)
+            // v31 sample key exactly: cream/white SQUARE puffy plush
+            // key, soft shadow, gentle bottom thickness. No own
+            // invention: no coloured tint, no dashed stitch ring.
+            val edge = (b.height() * 0.13f).coerceIn(5f, 11f)
+            val r = RectF(b.left + 1f, b.top + 1f, b.right - 1f, b.bottom - edge)
             paint.style = Paint.Style.FILL; paint.shader = null
-            // v21 puffier 3D: deep soft drop shadow, 3-stop gradient
-            // (bright top -> colour -> shaded bottom), top highlight.
-            paint.color = Color.argb(95, 70, 35, 50)
-            canvas.drawRoundRect(RectF(r.left, r.top + 5f, r.right, r.bottom + 5f), radius, radius, paint)
+            // soft shadow under the puffy key
+            paint.color = Color.argb(52, 70, 40, 45)
+            canvas.drawRoundRect(
+                RectF(r.left + 1f, r.top + edge + 4f, r.right + 1f, r.bottom + edge + 4f),
+                radius, radius, paint)
+            paint.color = Color.argb(38, 70, 40, 45)
+            canvas.drawRoundRect(
+                RectF(r.left, r.top + edge + 2f, r.right, r.bottom + edge + 2f),
+                radius, radius, paint)
+            // cream side wall (bottom thickness of the sample key)
+            paint.shader = LinearGradient(0f, r.bottom - edge, 0f, r.bottom + edge,
+                intArrayOf(Color.parseColor("#F3E7D3"), Color.parseColor("#E2D2B8")),
+                null, Shader.TileMode.CLAMP)
+            canvas.drawRoundRect(
+                RectF(r.left, r.top + edge, r.right, r.bottom + edge),
+                radius, radius, paint)
+            // cream/white puffy top, brightest at top like sample
             paint.shader = LinearGradient(0f, r.top, 0f, r.bottom,
-                intArrayOf(blend(color, Color.WHITE, 0.48f), color,
-                    blend(color, accent, 0.16f)),
+                intArrayOf(Color.WHITE, Color.parseColor("#FFF8EE"),
+                    Color.parseColor("#F8ECD9")),
                 floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
             canvas.drawRoundRect(r, radius, radius, paint)
             paint.shader = null
-            paint.color = Color.argb(64, 255, 255, 255)
-            canvas.drawRoundRect(RectF(r.left + 5f, r.top + 3f, r.right - 5f,
-                r.top + r.height() * 0.42f), radius * 0.8f, radius * 0.8f, paint)
-            paint.shader = null
+            // soft top highlight
+            paint.color = Color.argb(70, 255, 255, 255)
+            canvas.drawRoundRect(
+                RectF(r.left + 5f, r.top + 3f, r.right - 5f,
+                    r.top + r.height() * 0.42f),
+                radius * 0.8f, radius * 0.8f, paint)
+            // faint plush fibres only (sample texture, very subtle)
             canvas.save()
             val clip = Path(); clip.addRoundRect(r, radius, radius, Path.Direction.CW)
             canvas.clipPath(clip)
-            // deterministic fur strokes
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.4f
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.1f
             var seed = 1234567
             fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 16) and 0x7FFF) / 32767f }
-            for (i in 0 until 110) {
+            for (i in 0 until 90) {
                 val x = r.left + rnd() * r.width(); val y = r.top + rnd() * r.height()
-                paint.color = if (i % 2 == 0) Color.argb(38, 255, 255, 255)
-                    else Color.argb(22, 90, 50, 60)
-                canvas.drawLine(x, y, x + 3f + rnd() * 5f, y + 2f + rnd() * 4f, paint)
+                paint.color = if (i % 2 == 0) Color.argb(26, 255, 255, 255)
+                    else Color.argb(16, 150, 120, 90)
+                canvas.drawLine(x, y, x + 3f + rnd() * 4f, y + 2f + rnd() * 3f, paint)
             }
             canvas.restore()
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.6f
-            paint.color = blend(accent, Color.WHITE, 0.22f)
+            // thin warm-cream border
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 1.6f
+            paint.color = Color.parseColor("#E8DCC6")
             canvas.drawRoundRect(r, radius, radius, paint)
-            paint.strokeWidth = 1.4f
-            paint.color = Color.argb(150, 255, 255, 255)
-            paint.pathEffect = DashPathEffect(floatArrayOf(5f, 4f), 0f)
-            canvas.drawRoundRect(RectF(r.left + 4f, r.top + 4f, r.right - 4f, r.bottom - 4f),
-                radius * 0.8f, radius * 0.8f, paint)
             paint.pathEffect = null
         }
         override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
