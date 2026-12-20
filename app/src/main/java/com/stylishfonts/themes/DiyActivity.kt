@@ -46,6 +46,8 @@ class DiyActivity : Activity() {
     companion object {
         /** v23: exact theme Customize must open on. */
         const val EXTRA_THEME = "extra_theme_name"
+        private const val REQUEST_PHOTO = 7001
+        private const val PENDING_PHOTO = "diy_background_photo_pending.jpg"
     }
 
     private lateinit var prefs: SharedPreferences
@@ -1800,8 +1802,4 @@ class DiyActivity : Activity() {
             cornerRadius = dp(radiusDp).toFloat()
         }
 
-    companion object {
-        private const val REQUEST_PHOTO = 7001
-        private const val PENDING_PHOTO = "diy_background_photo_pending.jpg"
-    }
 }
