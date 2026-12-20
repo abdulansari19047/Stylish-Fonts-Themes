@@ -38,10 +38,10 @@ object PlushImages {
         else -> imageAsset.replaceFirst("fancy_", "fancy_preview_")
     }
 
-    /** v20 Cute Plush mascot sticker asset for a cute_XX asset. */
-    fun mascotAsset(imageAsset: String): String =
-        if (imageAsset.startsWith("cute_"))
-            imageAsset.replaceFirst("cute_", "cute_mascot_") else ""
+    // v22: NO mascot overlay asset. The v20 scene crops contained
+    // keyboard keys/letters in most themes and the big sticker
+    // covered I/O/P/L/delete/enter on the phone, blocking typing.
+    // Mascot lives in the baked card image + decoration strip only.
 
     /** v20 plush-textured key: gradient + fur strokes + stitch +
      *  shadow, never flat colour. Colours come from the theme. */

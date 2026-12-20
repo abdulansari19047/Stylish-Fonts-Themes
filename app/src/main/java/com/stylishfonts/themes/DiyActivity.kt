@@ -43,6 +43,11 @@ import org.json.JSONObject
  */
 class DiyActivity : Activity() {
 
+    companion object {
+        /** v23: exact theme Customize must open on. */
+        const val EXTRA_THEME = "extra_theme_name"
+    }
+
     private lateinit var prefs: SharedPreferences
     private lateinit var previewBox: FrameLayout
     private lateinit var testTextView: TextView
@@ -76,10 +81,13 @@ class DiyActivity : Activity() {
     private var photoPending: Boolean = false
     private var bgDeco: String = ""
     private var bgName: String = ""
+    private var bgAsset: String = ""
+    private var textOnlyKeys: Boolean = false
     private var bgCategory: String = "All"
     private var bgShown: Int = 24
     private var effectsShown: Int = 32
     private var loadedForTheme: String = ""
+    private lateinit var themeNameView: TextView
     private var diyMatchedThemeOnLoad: Boolean = false
 
     private val colorBg: Int = Color.parseColor("#F5F1FF")
@@ -109,6 +117,7 @@ class DiyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = DiyPrefs.prefs(this)
+        applyIntentTheme()
         loadState()
 
         val root = LinearLayout(this).apply {
@@ -152,6 +161,16 @@ class DiyActivity : Activity() {
             setOnClickListener { save() }
         })
         root.addView(bar)
+        // v23: show exactly which theme Customize opened on.
+        themeNameView = TextView(this).apply {
+            text = theme().emoji + " " + theme().name
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colorAccent)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), 0)
+        }
+        root.addView(themeNameView)
 
         // Type-test bar: tap preview keys below to type here and
         // immediately hear/see the chosen sound, effect and font.
@@ -254,8 +273,50 @@ class DiyActivity : Activity() {
         refreshTabContent()
     }
 
+    /**
+     * v23: the theme name travels with the Intent from every entry
+     * path (card dialog, Themes/Mine/Settings Customize buttons).
+     * If it differs from the stored selection or the DIY base, apply
+     * it synchronously (commit) and reset DIY visuals to it, so
+     * Customize can never open on a previous/different theme.
+     */
+    private fun applyIntentTheme() {
+        val wanted = intent?.getStringExtra(EXTRA_THEME) ?: return
+        val theme = Themes.byName(wanted)
+        if (theme.name != wanted) return
+        val selected = prefs.getString("selected_theme", null)
+        val base = prefs.getString(DiyPrefs.BASE_THEME_ID, null)
+            ?: prefs.getString(DiyPrefs.THEME_NAME, null)
+        if (selected == theme.name && base == theme.name) return
+        DiyPrefs.resetVisualForTheme(
+            prefs.edit()
+                .putString("selected_theme", theme.name)
+                .putString("selected_keyboard_font", theme.font)
+                .putString(DiyPrefs.FONT_NAME, theme.font),
+            theme.name
+        ).commit()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // v23: a reused/stale Customize instance (back stack, recents)
+        // must reload when another theme was applied meanwhile.
+        if (::prefs.isInitialized && loadedForTheme.isNotEmpty() &&
+            prefs.getString("selected_theme", null) != loadedForTheme
+        ) {
+            applyIntentTheme()
+            loadState()
+            if (::previewBox.isInitialized) {
+                refreshPreview()
+                refreshTabs()
+                refreshTabContent()
+            }
+        }
+    }
+
     private fun loadState() {
         val selectedTheme = theme()
+        DiyPrefs.migrateCutePaletteV22(prefs, selectedTheme.category)
         // DIY visuals belong to one theme. If another theme was applied
         // after the last DIY save (or this is an older install with no
         // theme marker), start DIY from the applied theme exactly.
@@ -346,6 +407,13 @@ class DiyActivity : Activity() {
         } else {
             ""
         }
+        bgAsset = if (diyMatchesTheme) {
+            prefs.getString(DiyPrefs.BG_ASSET, "") ?: ""
+        } else {
+            ""
+        }
+        textOnlyKeys = diyMatchesTheme &&
+            prefs.getBoolean(DiyPrefs.TEXT_ONLY_KEYS, false)
         // v12: DIY font is stored per base theme; the global font pref
         // (changed from Fonts tab) must not cover the theme's font here.
         fontName = if (diyMatchesTheme) {
@@ -414,6 +482,8 @@ class DiyActivity : Activity() {
             .put("bgColors", bgColors)
             .put("bgDeco", bgDeco)
             .put("bgName", bgName)
+            .put("bgAsset", bgAsset)
+            .put("textOnlyKeys", textOnlyKeys)
             .put("photoFile", photoFile)
             .put("bgBrightness", bgBrightness)
             .put("kbBrightness", kbBrightness)
@@ -448,6 +518,7 @@ class DiyActivity : Activity() {
                 }
             }
             val editor = prefs.edit()
+                .putString("selected_theme", loadedForTheme)
                 .putString(DiyPrefs.THEME_NAME, loadedForTheme)
                 .putString(DiyPrefs.BASE_THEME_ID, loadedForTheme)
                 .putString(DiyPrefs.FONT_NAME, fontName)
@@ -455,6 +526,8 @@ class DiyActivity : Activity() {
                 .putString(DiyPrefs.BG_COLORS, bgColors)
                 .putString(DiyPrefs.BG_DECO, bgDeco)
                 .putString(DiyPrefs.BG_NAME, bgName)
+                .putString(DiyPrefs.BG_ASSET, bgAsset)
+                .putBoolean(DiyPrefs.TEXT_ONLY_KEYS, textOnlyKeys)
                 .putString(DiyPrefs.BG_PHOTO, DiyPrefs.PHOTO_FILE)
                 .putInt(DiyPrefs.BG_BRIGHTNESS, bgBrightness)
                 .putInt(DiyPrefs.KB_BRIGHTNESS, kbBrightness)
@@ -573,6 +646,9 @@ class DiyActivity : Activity() {
     }
 
     private fun refreshPreview() {
+        if (::themeNameView.isInitialized) {
+            themeNameView.text = theme().emoji + " " + theme().name
+        }
         refreshTestBar()
         previewBox.removeAllViews()
         val theme = theme()
@@ -603,6 +679,11 @@ class DiyActivity : Activity() {
                 } else {
                     box.background = themeGradient(theme)
                 }
+            }
+            "image" -> {
+                box.background = PlushImages.drawable(
+                    this, bgAsset, dp(16).toFloat(), bgBrightness
+                ) ?: themeGradient(theme)
             }
             "gradient", "scene" -> {
                 val parts = bgColors.split(",")
@@ -662,7 +743,10 @@ class DiyActivity : Activity() {
             }
             strip.addView(previewKey("Aa", theme, 1f))
             strip.addView(previewKey("✕", theme, 1f))
-            strip.addView(previewKey(theme.decorations, theme, 4f))
+            strip.addView(previewKey(
+                if (theme.category == "Cute Plush")
+                    theme.mascot + " " + theme.decorations
+                else theme.decorations, theme, 4f))
             strip.addView(previewKey("✦", theme, 1f))
             box.addView(strip)
         }
@@ -717,19 +801,8 @@ class DiyActivity : Activity() {
         }
         box.addView(bottom)
         previewBox.addView(box)
-        // v20 Cute Plush: real mascot sticker, same as keyboard.
-        if (theme.category == "Cute Plush" && bgType == "theme") {
-            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
-                ?.let { bmp ->
-                    previewBox.addView(ImageView(this).apply {
-                        setImageBitmap(bmp)
-                        layoutParams = FrameLayout.LayoutParams(dp(92), dp(110)).apply {
-                            gravity = Gravity.BOTTOM or Gravity.END
-                            setMargins(0, 0, 0, dp(30))
-                        }
-                    })
-                }
-        }
+        // v22: no mascot overlay over Customize preview keys either
+        // (same fix as keyboard; mascot emoji is in the strip above).
         // Mascot emoji only for non-image themes (v9 image has it).
         if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             previewBox.addView(TextView(this).apply {
@@ -916,10 +989,25 @@ class DiyActivity : Activity() {
                     )
                 }
             )
-            background = if (theme.category == "Cute Plush" &&
+            // v24 Text only keys: button background/border completely
+            // gone, only the letter text over the background, with a
+            // contrasting shadow so it stays readable on any image.
+            background = if (textOnlyKeys) null
+            else if (theme.category == "Cute Plush" &&
                 effectiveShape == "Plush")
                 PlushImages.plushKey(baseKey, Color.parseColor(theme.accent), radius)
             else bg
+            if (textOnlyKeys) {
+                val lum = (0.299 * Color.red(currentTextColor) +
+                    0.587 * Color.green(currentTextColor) +
+                    0.114 * Color.blue(currentTextColor)) / 255.0
+                setShadowLayer(
+                    6f, 0f, 1.5f,
+                    if (lum > 0.55) Color.argb(220, 40, 20, 50)
+                    else Color.argb(220, 255, 255, 255)
+                )
+                elevation = 0f
+            }
             isClickable = true
             setOnClickListener { onPreviewKeyTap(label) }
             maxLines = 2
@@ -995,6 +1083,7 @@ class DiyActivity : Activity() {
             bgType = "theme"; refreshPreview(); refreshTabContent()
         })
         tabContent.addView(row)
+        buildImageBackgrounds()
         buildScenicBackgrounds()
         tabContent.addView(sectionTitle("Colour backgrounds"))
         var i = 0
@@ -1045,6 +1134,78 @@ class DiyActivity : Activity() {
         }
     }
 
+
+    /** v24: 20 real image backgrounds (approved sample styles). */
+    private fun buildImageBackgrounds() {
+        tabContent.addView(sectionTitle(
+            "New backgrounds (${DiyPrefs.imageBackgrounds.size})"
+        ))
+        var i = 0
+        val images = DiyPrefs.imageBackgrounds
+        while (i < images.size) {
+            val gridRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (j in 0 until 2) {
+                if (i + j >= images.size) {
+                    gridRow.addView(View(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(0, dp(84), 1f)
+                    })
+                } else {
+                    val (name, asset) = images[i + j]
+                    val selected = bgType == "image" && bgAsset == asset
+                    gridRow.addView(TextView(this).apply {
+                        text = name + if (selected) "  ✓" else ""
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(Color.WHITE)
+                        setShadowLayer(5f, 0f, 1.5f, Color.BLACK)
+                        gravity = Gravity.CENTER
+                        background = PlushImages.drawable(
+                            this@DiyActivity, asset, dp(14).toFloat(), 50
+                        )
+                        layoutParams = LinearLayout.LayoutParams(0, dp(84), 1f)
+                            .apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+                        setOnClickListener {
+                            bgType = "image"
+                            bgAsset = asset
+                            bgName = name
+                            refreshPreview()
+                            refreshTabContent()
+                        }
+                    })
+                }
+            }
+            tabContent.addView(gridRow)
+            i += 2
+        }
+    }
+
+    /** v24: hide key buttons, only letter text remains. */
+    private fun textOnlyToggle() {
+        tabContent.addView(sectionTitle("Text only keys"))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        row.addView(optionCard(
+            "ABC\nButtons on", !textOnlyKeys, 1f
+        ) {
+            textOnlyKeys = false; refreshPreview(); refreshTabContent()
+        })
+        row.addView(optionCard(
+            "A B C\nText only", textOnlyKeys, 1f
+        ) {
+            textOnlyKeys = true; refreshPreview(); refreshTabContent()
+        })
+        tabContent.addView(row)
+        tabContent.addView(TextView(this).apply {
+            text = "Text only: key buttons disappear completely, " +
+                "only the letters show over your background."
+            textSize = 13f
+            setTextColor(colorMuted)
+            setPadding(dp(2), 0, dp(2), dp(8))
+        })
+    }
 
     /**
      * v5 scenic backgrounds: 132 original generated scenes in reference
@@ -1177,6 +1338,7 @@ class DiyActivity : Activity() {
     }
 
     private fun buildKeyboards() {
+        textOnlyToggle()
         tabContent.addView(sectionTitle("Custom colours & sizes for your keyboard!"))
         tabContent.addView(sliderRow("Background brightness", bgBrightness, 0, 100) {
             bgBrightness = it; refreshPreview()
@@ -1226,6 +1388,7 @@ class DiyActivity : Activity() {
     }
 
     private fun buildIcons() {
+        textOnlyToggle()
         tabContent.addView(sectionTitle("Choose a key style for your keyboard!"))
         var i = 0
         while (i < DiyPrefs.keyShapes.size) {
@@ -1407,7 +1570,7 @@ class DiyActivity : Activity() {
         tabContent.addView(sectionTitle("Character Keys Sound (letters, numbers)"))
         buildSoundGrid(soundChar) { picked ->
             soundChar = picked
-            KeyboardSounds.play(this, picked, volume)
+            KeyboardSounds.play(this, picked, maxOf(volume, 70))
             refreshTabContent()
         }
         tabContent.addView(sectionTitle(
@@ -1415,7 +1578,7 @@ class DiyActivity : Activity() {
         ))
         buildSoundGrid(soundFunc) { picked ->
             soundFunc = picked
-            KeyboardSounds.play(this, picked, volume)
+            KeyboardSounds.play(this, picked, maxOf(volume, 70))
             refreshTabContent()
         }
     }

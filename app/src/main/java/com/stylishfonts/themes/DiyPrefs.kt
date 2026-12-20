@@ -47,6 +47,29 @@ object DiyPrefs {
     const val BASE_THEME_ID = "diy_base_theme_id" // v12: theme DIY starts from
     const val FONT_NAME = "diy_font_name" // v12: DIY font for base theme
     const val MY_KEYBOARDS = "my_keyboards_presets" // v17 saved DIY presets
+    const val CUTE_PALETTE_V22 = "cute_palette_v22" // one-time fix
+    const val BG_ASSET = "diy_bg_asset" // v24 image background asset
+    const val TEXT_ONLY_KEYS = "diy_text_only_keys" // v24 hide key buttons
+
+    /**
+     * v22: phone screenshot showed a Cute Plush keyboard with a black
+     * number row and white letters on washed keys — stale DIY colour
+     * overrides (text/number/key) saved before the Cute palette
+     * existed, still matching the theme name so apply-reset never
+     * cleared them. Clear only those three colour overrides once;
+     * every other DIY choice (font/shape/sound/effect) is kept, and
+     * colours the user picks after v22 are never touched again.
+     */
+    fun migrateCutePaletteV22(prefs: SharedPreferences, category: String) {
+        if (category != "Cute Plush") return
+        if (prefs.getBoolean(CUTE_PALETTE_V22, false)) return
+        prefs.edit()
+            .putString(TEXT_COLOR, "")
+            .putString(KEY_COLOR, "")
+            .putString(NUMBER_COLOR, "")
+            .putBoolean(CUTE_PALETTE_V22, true)
+            .apply()
+    }
 
     /**
      * Applying a theme starts from that exact theme. Clear every saved
@@ -75,6 +98,8 @@ object DiyPrefs {
         .putString(NUMBER_COLOR, "")
         .putString(NUMBER_STYLE, "Theme")
         .putString(UNICODE_STYLE, "")
+        .putString(BG_ASSET, "")
+        .putBoolean(TEXT_ONLY_KEYS, false)
 
     /** Saved DIY keyboards ("My Keyboards" folder, v17). */
     fun myKeyboards(prefs: SharedPreferences): JSONArray = try {
@@ -135,6 +160,8 @@ object DiyPrefs {
             .putString(SOUND_FUNC, preset.optString("soundFunc", "Click"))
             .putInt(VOLUME, preset.optInt("volume", 50))
             .putString(UNICODE_STYLE, preset.optString("unicodeStyle"))
+            .putString(BG_ASSET, preset.optString("bgAsset"))
+            .putBoolean(TEXT_ONLY_KEYS, preset.optBoolean("textOnlyKeys", false))
     }
 
     const val PHOTO_FILE = "diy_background_photo.jpg"
@@ -180,20 +207,12 @@ object DiyPrefs {
         Triple("#0F172A", "#334155", "#94A3B8"),
         Triple("#F0FDF4", "#86EFAC", "#22C55E"),
         Triple("#7F1D1D", "#DC2626", "#F59E0B"),
-        Triple("#FDF2F8", "#BFDBFE", "#F472B6"),
         Triple("#09090B", "#27272A", "#71717A"),
         Triple("#451A03", "#D97706", "#FBBF24"),
         Triple("#EFF6FF", "#93C5FD", "#3B82F6"),
-        Triple("#F5F3FF", "#FBCFE8", "#A78BFA"),
-        Triple("#500724", "#DB2777", "#F472B6"),
         Triple("#ECFDF5", "#A7F3D0", "#34D399"),
         Triple("#FEF9C3", "#FCA5A5", "#F59E0B"),
-        Triple("#111827", "#6D28D9", "#F472B6"),
-        Triple("#FFEDD5", "#FBCFE8", "#FB923C"),
-        Triple("#0B0620", "#4C1D95", "#F472B6"),
-        Triple("#FDF4FF", "#F0ABFC", "#E879F9"),
-        Triple("#FFFBEB", "#7DD3FC", "#FBBF24"),
-        Triple("#431407", "#EA580C", "#FB923C")
+        Triple("#FFFBEB", "#7DD3FC", "#FBBF24")
     )
 
     val paletteColors: List<String> = listOf(
@@ -316,6 +335,21 @@ object DiyPrefs {
         "", "💜", "💗", "⭐", "✨", "🌸", "🦋", "🐱", "🔥", "🌈", "👑", "🎮"
     )
 
+    // v24: 20 real image backgrounds (user-approved sample styles),
+    // assets bg_01.webp .. bg_20.webp, original generated scenes.
+    val imageBackgrounds: List<Pair<String, String>> = listOf(
+        "Pink Sakura" to "bg_01.webp", "Cozy Cafe" to "bg_02.webp",
+        "Beach Palm" to "bg_03.webp", "Lavender Field" to "bg_04.webp",
+        "Christmas Village" to "bg_05.webp", "Candy Land" to "bg_06.webp",
+        "Unicorn Rainbow" to "bg_07.webp", "Kawaii Cats" to "bg_08.webp",
+        "Strawberry" to "bg_09.webp", "Pink Marble" to "bg_10.webp",
+        "Sunset Lake" to "bg_11.webp", "Northern Lights" to "bg_12.webp",
+        "Autumn Forest" to "bg_13.webp", "Tropical Leaves" to "bg_14.webp",
+        "Pastel Bokeh" to "bg_15.webp", "Glitter Gold" to "bg_16.webp",
+        "Watercolor Flowers" to "bg_17.webp", "Cute Bears" to "bg_18.webp",
+        "Ocean Boat" to "bg_19.webp", "Galaxy Castle" to "bg_20.webp"
+    )
+
     // ------------------------------------------------ v5 scenic backgrounds
     // Reference DIY Backgrounds has many image backgrounds in categories.
     // Ours are original generated scenes: layered gradient + emoji
@@ -370,8 +404,10 @@ object DiyPrefs {
     val bgCategories: List<String> =
         listOf("All") + sceneCats.map { it.name }
 
+    // v24: 5 spread variants per category (60) instead of 11 hue
+    // shifts (132) — user: old backgrounds all looked the same.
     val scenicBackgrounds: List<BgScene> = sceneCats.flatMap { cat ->
-        (0 until 11).map { i ->
+        listOf(0, 2, 5, 7, 10).map { i ->
             val hueShift = (i - 5) * 9f
             val lightFirst = i % 3 != 2
             val start = hsvHex(

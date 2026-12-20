@@ -69,6 +69,7 @@ class KeyboardService : InputMethodService() {
     private var diySoundFunc: String = "Click" // v8 function keys
     private var diyVolume: Int = 50
     private var diyUnicodeStyle: String = ""
+    private var diyTextOnlyKeys: Boolean = false // v24
     private var diyMatchesTheme: Boolean = false
     private var rootFrame: FrameLayout? = null
     // v18 typing smoothness: cached at build time so a keypress does
@@ -106,6 +107,7 @@ class KeyboardService : InputMethodService() {
         shiftKeyView = null
         val prefs = getSharedPreferences("stylish_fonts_themes", Context.MODE_PRIVATE)
         val theme = Themes.byName(prefs.getString("selected_theme", null))
+        DiyPrefs.migrateCutePaletteV22(prefs, theme.category)
         // Saved DIY visuals belong to the theme they were made for. A
         // newly applied theme must appear exactly as previewed until
         // the user customises that theme in DIY and saves it.
@@ -188,6 +190,8 @@ class KeyboardService : InputMethodService() {
         } else {
             50
         }
+        diyTextOnlyKeys = diyMatchesTheme &&
+            prefs.getBoolean(DiyPrefs.TEXT_ONLY_KEYS, false)
         val bgType = if (diyMatchesTheme) {
             prefs.getString(DiyPrefs.BG_TYPE, "theme") ?: "theme"
         } else {
@@ -211,7 +215,7 @@ class KeyboardService : InputMethodService() {
         val stripDeco = if (bgType == "scene") {
             prefs.getString(DiyPrefs.BG_DECO, "") ?: ""
         } else if (bgType == "theme" && theme.category == "Cute Plush") {
-            theme.decorations // v19: sample decorations visible
+            theme.mascot + " " + theme.decorations // v22 mascot in strip, never over keys
         } else if (bgType == "theme" && theme.imageAsset.isNotEmpty()) {
             "" // plush image already carries decorations + mascot
         } else {
@@ -537,19 +541,9 @@ class KeyboardService : InputMethodService() {
         }
         val frame = FrameLayout(this)
         frame.addView(root)
-        // v20 Cute Plush: real mascot sticker from the sample scene.
-        if (theme.category == "Cute Plush") {
-            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
-                ?.let { bmp ->
-                    frame.addView(android.widget.ImageView(this).apply {
-                        setImageBitmap(bmp); isClickable = false
-                        layoutParams = FrameLayout.LayoutParams(dp(118), dp(142)).apply {
-                            gravity = Gravity.BOTTOM or Gravity.END
-                            setMargins(0, 0, 0, dp(34))
-                        }
-                    })
-                }
-        }
+        // v22: NO mascot overlay on the key grid. The v20 sticker
+        // (118x142dp scene crop) covered I/O/P/L/delete/enter and
+        // blocked typing. Mascot emoji sits in the decoration strip.
         // Mascot emoji only for non-image themes (v9 image has it).
         if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
@@ -620,6 +614,11 @@ class KeyboardService : InputMethodService() {
                 } catch (e: Exception) {
                     // Fall through to theme gradient.
                 }
+            }
+            "image" -> {
+                val asset = prefs.getString(DiyPrefs.BG_ASSET, "") ?: ""
+                PlushImages.drawable(this, asset, 0f, bgBrightness)
+                    ?.let { return it }
             }
             "gradient", "scene" -> {
                 val parts = (prefs.getString(DiyPrefs.BG_COLORS, "") ?: "")
@@ -834,9 +833,28 @@ class KeyboardService : InputMethodService() {
                 PlushImages.plushKey(keyColor, Color.parseColor(theme.accent),
                     dp(radiusDp).toFloat())
             else normal
-        val states = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), pressed)
-            addState(intArrayOf(), normalDrawable)
+        // v24 Text only keys: no button background/border at rest,
+        // only letter text; pressed shows a faint wash as feedback.
+        val states = if (diyTextOnlyKeys) {
+            StateListDrawable().apply {
+                addState(
+                    intArrayOf(android.R.attr.state_pressed),
+                    GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = dp(radiusDp).toFloat()
+                        setColor(Color.argb(55, 255, 255, 255))
+                    }
+                )
+                addState(intArrayOf(), GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(Color.TRANSPARENT)
+                })
+            }
+        } else {
+            StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), pressed)
+                addState(intArrayOf(), normalDrawable)
+            }
         }
         // v9: letter only in keys, big and fully visible on cream.
         return TextView(this).apply {
@@ -878,7 +896,17 @@ class KeyboardService : InputMethodService() {
             maxLines = 2
             background = states
             isClickable = true
-            elevation = dp(1).toFloat()
+            elevation = if (diyTextOnlyKeys) 0f else dp(1).toFloat()
+            if (diyTextOnlyKeys) {
+                val lum = (0.299 * Color.red(currentTextColor) +
+                    0.587 * Color.green(currentTextColor) +
+                    0.114 * Color.blue(currentTextColor)) / 255.0
+                setShadowLayer(
+                    6f, 0f, 1.5f,
+                    if (lum > 0.55) Color.argb(220, 40, 20, 50)
+                    else Color.argb(220, 255, 255, 255)
+                )
+            }
             layoutParams = LinearLayout.LayoutParams(
                 0, dp((heightDp * diyHeightScale).toInt().coerceAtLeast(28)), weight
             ).apply {

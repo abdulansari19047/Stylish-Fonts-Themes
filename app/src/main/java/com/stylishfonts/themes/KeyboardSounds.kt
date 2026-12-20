@@ -3,10 +3,10 @@ package com.stylishfonts.themes
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
-import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import java.util.Random
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -65,7 +65,7 @@ object KeyboardSounds {
     /** Only delivers the end-marker callback (AudioTrack requires a
      *  Looper for it and the audio thread has none); the callback
      *  itself just enqueues the release back to the audio thread. */
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     /** All synthesis-on-miss, track build/write/play and track
      *  release run here, never on the caller's (UI) thread. */
@@ -95,18 +95,8 @@ object KeyboardSounds {
         try {
             val vol = volume.coerceIn(0, 100)
             if (sound == "None" || vol == 0) return
-            if (sound == "Click") {
-                val audio = context.getSystemService(Context.AUDIO_SERVICE)
-                    as? AudioManager
-                if (vol == 50) {
-                    audio?.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
-                } else {
-                    audio?.playSoundEffect(
-                        AudioManager.FX_KEYPRESS_STANDARD, vol / 100f
-                    )
-                }
-                return
-            }
+            // "Click" is synthesized below too: the system keypress
+            // effect is silent when touch sounds are off in Settings.
             // Everything heavier than this enqueue — synthesis on a
             // cache miss, AudioTrack build, PCM write, play — runs on
             // the background audio thread. The UI thread returns here.
@@ -140,7 +130,19 @@ object KeyboardSounds {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(pcm.size * 2)
+                // Buffer must be at least the device minimum; short
+                // sounds (160 ms) are smaller than that on some
+                // phones, and build() then throws — previously
+                // swallowed, so preview/typing were completely silent.
+                .setBufferSizeInBytes(
+                    maxOf(
+                        pcm.size * 2,
+                        AudioTrack.getMinBufferSize(
+                            SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT
+                        ).coerceAtLeast(4096)
+                    )
+                )
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             track = built
@@ -149,7 +151,7 @@ object KeyboardSounds {
                 track = null
                 return
             }
-            if (built.write(pcm, 0, pcm.size) < 0) {
+            if (built.write(pcm, 0, pcm.size) != pcm.size) {
                 built.release()
                 track = null
                 return
@@ -189,9 +191,53 @@ object KeyboardSounds {
                 { releaseTrack(built) }, durationMs + 400L, TimeUnit.MILLISECONDS
             )
         } catch (e: Exception) {
-            // Sound is optional; never let it break typing.
+            // Never silent-fail: log it and fall back to a plain
+            // streaming track so the user still hears the sound.
+            Log.w("KeyboardSounds", "static playback failed for $sound", e)
             val t = track
             if (t != null) releaseTrack(t)
+            playStreamFallback(sound, vol)
+        }
+    }
+
+    /** Last-resort MODE_STREAM playback (runs on the audio thread). */
+    private fun playStreamFallback(sound: String, vol: Int) {
+        var track: AudioTrack? = null
+        try {
+            val pcm = cachedPcm(sound)
+            val minBuffer = AudioTrack.getMinBufferSize(
+                SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(4096)
+            val built = AudioTrack.Builder()
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build()
+                )
+                .setBufferSizeInBytes(minBuffer)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build()
+            track = built
+            built.setVolume((vol / 100.0).pow(1.25).toFloat().coerceAtLeast(0.3f))
+            built.play()
+            built.write(pcm, 0, pcm.size)
+            val durationMs = pcm.size * 1000L / SAMPLE_RATE
+            audioExecutor.schedule(
+                { releaseQuietly(built) }, durationMs + 400L,
+                TimeUnit.MILLISECONDS
+            )
+        } catch (e: Exception) {
+            Log.w("KeyboardSounds", "stream fallback failed for $sound", e)
+            track?.let { releaseQuietly(it) }
         }
     }
 
@@ -228,7 +274,7 @@ object KeyboardSounds {
         if (!prewarmStarted.compareAndSet(false, true)) return
         synthExecutor.execute {
             for ((name, _) in DiyPrefs.sounds) {
-                if (name == "None" || name == "Click") continue
+                if (name == "None") continue
                 try {
                     cachedPcm(name)
                 } catch (e: Exception) {
@@ -280,6 +326,12 @@ object KeyboardSounds {
     // ------------------------------------------------------------ recipes
 
     private fun generate(sound: String): ShortArray = when (sound) {
+
+        // Standard key click: short filtered snap + body tick.
+        "Click" -> mixOf(90, 0.85) {
+            noise(0, 14, amp = 0.8, filter = Filter.HIGH_PASS, cutoffHz = 2800.0, tauMs = 4.0)
+            tone(0, 55, 1450.0, 900.0, amp = 0.55, attackMs = 1.0, tauMs = 16.0, releaseMs = 12.0)
+        }
 
         // Balloon pop: fast downward sine chirp + tiny click.
         "Pop" -> mixOf(160, 0.90) {

@@ -526,9 +526,14 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun openDiy() {
+    private fun openDiy(themeName: String = selectedThemeName()) {
         try {
-            startActivity(Intent(this, DiyActivity::class.java))
+            // v23: pass the exact theme explicitly; Customize must
+            // open on THIS theme, never a stale/previous one.
+            startActivity(
+                Intent(this, DiyActivity::class.java)
+                    .putExtra(DiyActivity.EXTRA_THEME, themeName)
+            )
         } catch (e: Exception) {
             Toast.makeText(this, "Customize Keyboard could not open.", Toast.LENGTH_LONG)
                 .show()
@@ -763,18 +768,8 @@ class MainActivity : Activity() {
         )
         // Mascot emoji only for non-image themes; v9 plush images
         // already have the mascot peeking from the corner.
-        if (theme.category == "Cute Plush") {
-            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
-                ?.let { bmp ->
-                    frame.addView(ImageView(this).apply {
-                        setImageBitmap(bmp)
-                        layoutParams = FrameLayout.LayoutParams(dp(74), dp(90)).apply {
-                            gravity = Gravity.BOTTOM or Gravity.END
-                            setMargins(0, 0, 0, dp(24))
-                        }
-                    })
-                }
-        }
+        // v22: no scene-crop overlay in preview (crops contained
+        // keys/letters); baked card already shows the mascot.
         if (!plushImage && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
                 text = theme.mascot
@@ -932,7 +927,7 @@ class MainActivity : Activity() {
                 .putString("selected_keyboard_font", theme.font)
                 .putString(DiyPrefs.FONT_NAME, theme.font),
             theme.name
-        ).apply()
+        ).commit() // v23: synchronous — Customize/IME must never read stale theme
     }
 
     private fun showThemeDialog(theme: ThemeItem) {
@@ -966,6 +961,7 @@ class MainActivity : Activity() {
                 try {
                     startActivity(
                         Intent(this@MainActivity, DiyActivity::class.java)
+                            .putExtra(DiyActivity.EXTRA_THEME, theme.name)
                     )
                 } catch (e: Exception) {
                     Toast.makeText(
