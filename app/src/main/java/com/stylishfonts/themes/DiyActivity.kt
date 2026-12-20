@@ -21,6 +21,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -716,6 +717,19 @@ class DiyActivity : Activity() {
         }
         box.addView(bottom)
         previewBox.addView(box)
+        // v20 Cute Plush: real mascot sticker, same as keyboard.
+        if (theme.category == "Cute Plush" && bgType == "theme") {
+            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
+                ?.let { bmp ->
+                    previewBox.addView(ImageView(this).apply {
+                        setImageBitmap(bmp)
+                        layoutParams = FrameLayout.LayoutParams(dp(92), dp(110)).apply {
+                            gravity = Gravity.BOTTOM or Gravity.END
+                            setMargins(0, 0, 0, dp(30))
+                        }
+                    })
+                }
+        }
         // Mascot emoji only for non-image themes (v9 image has it).
         if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             previewBox.addView(TextView(this).apply {
@@ -775,11 +789,16 @@ class DiyActivity : Activity() {
         // v12: "Theme" shape = applied theme's exact key look.
         val themeShape = if (keyShape == "Theme") theme.keyStyle else keyShape
         // v11 Fancy: red accent char keys (W, G) unless user key colour.
-        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+            keyColor.isEmpty() && (label == "W" || label == "G" ||
+                label == "⇧" || label == "⌫" || label == "⏎")
+        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
             keyColor.isEmpty() && (label == "W" || label == "G" ||
                 label == "⇧" || label == "⌫" || label == "⏎")
         val baseKey = if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), kbBrightness)
+        } else if (cuteAccent) {
+            DiyPrefs.adjustBrightness(PlushImages.cuteAccentColor(theme), kbBrightness)
         } else if (accentRow) {
             // v6 theme colour by default; v8 DIY number colour wins.
             DiyPrefs.adjustBrightness(
@@ -792,17 +811,24 @@ class DiyActivity : Activity() {
         } else {
             // Colour must not change with key style: alternating
             // plush colours belong to the THEME, not selected shape.
-            val themeKey = if (theme.keyStyle == "Plush" && (keyIndex + rowIndex) % 3 == 0 &&
-                theme.altKeyColor.isNotEmpty()
-            ) {
-                theme.altKeyColor
+            if (theme.category == "Cute Plush" && keyColor.isEmpty()) {
+                DiyPrefs.adjustBrightness(
+                    PlushImages.cuteKeyColor(theme, keyIndex, rowIndex),
+                    kbBrightness
+                )
             } else {
-                theme.keyColor
+                val themeKey = if (theme.keyStyle == "Plush" && (keyIndex + rowIndex) % 3 == 0 &&
+                    theme.altKeyColor.isNotEmpty()
+                ) {
+                    theme.altKeyColor
+                } else {
+                    theme.keyColor
+                }
+                DiyPrefs.adjustBrightness(
+                    DiyPrefs.parseColorOr(keyColor, Color.parseColor(themeKey)),
+                    kbBrightness
+                )
             }
-            DiyPrefs.adjustBrightness(
-                DiyPrefs.parseColorOr(keyColor, Color.parseColor(themeKey)),
-                kbBrightness
-            )
         }
         val effectiveShape = if (accentRow && numberStyle != "Theme") {
             numberStyle
@@ -810,7 +836,7 @@ class DiyActivity : Activity() {
             themeShape
         }
         val radius = when (effectiveShape) {
-            "Plush" -> dp(6).toFloat() // v14 square puffy like card
+            "Plush" -> dp(9).toFloat() // v21 puffier rounded-square
             "Square" -> dp(2).toFloat()
             "Pill" -> dp(24).toFloat()
             "Rounded" -> dp(10).toFloat()
@@ -871,6 +897,8 @@ class DiyActivity : Activity() {
                     DiyPrefs.parseColorOr(textColor, Color.WHITE)
                 } else if (fancyRed) {
                     Color.WHITE
+                } else if (cuteAccent) {
+                    Color.parseColor("#3A2430")
                 } else if (accentRow) {
                     if (numberColor.isEmpty()) {
                         Color.parseColor(Themes.numberRowTextColorHex(theme))
@@ -888,7 +916,10 @@ class DiyActivity : Activity() {
                     )
                 }
             )
-            background = bg
+            background = if (theme.category == "Cute Plush" &&
+                effectiveShape == "Plush")
+                PlushImages.plushKey(baseKey, Color.parseColor(theme.accent), radius)
+            else bg
             isClickable = true
             setOnClickListener { onPreviewKeyTap(label) }
             maxLines = 2

@@ -210,6 +210,8 @@ class KeyboardService : InputMethodService() {
         // Theme / scenic-background decoration strip.
         val stripDeco = if (bgType == "scene") {
             prefs.getString(DiyPrefs.BG_DECO, "") ?: ""
+        } else if (bgType == "theme" && theme.category == "Cute Plush") {
+            theme.decorations // v19: sample decorations visible
         } else if (bgType == "theme" && theme.imageAsset.isNotEmpty()) {
             "" // plush image already carries decorations + mascot
         } else {
@@ -535,6 +537,19 @@ class KeyboardService : InputMethodService() {
         }
         val frame = FrameLayout(this)
         frame.addView(root)
+        // v20 Cute Plush: real mascot sticker from the sample scene.
+        if (theme.category == "Cute Plush") {
+            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
+                ?.let { bmp ->
+                    frame.addView(android.widget.ImageView(this).apply {
+                        setImageBitmap(bmp); isClickable = false
+                        layoutParams = FrameLayout.LayoutParams(dp(118), dp(142)).apply {
+                            gravity = Gravity.BOTTOM or Gravity.END
+                            setMargins(0, 0, 0, dp(34))
+                        }
+                    })
+                }
+        }
         // Mascot emoji only for non-image themes (v9 image has it).
         if (theme.imageAsset.isEmpty() && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
@@ -689,13 +704,22 @@ class KeyboardService : InputMethodService() {
     ): TextView {
         // v11 Fancy plush: red accent char keys (W, G) + red function
         // keys (shift, delete, enter) like the reference.
-        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+            keyColorOverride == null && diyKeyColor.isEmpty() &&
+            (label == "W" || label == "G" || label == "w" || label == "g" ||
+                label == "⇧" || label == "⬆" || label == "⇪" ||
+                label == "⌫" || label == "⏎")
+        // v19 Cute Plush: gentle accent keys (soft theme accent),
+        // never forced red like Fancy.
+        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
             keyColorOverride == null && diyKeyColor.isEmpty() &&
             (label == "W" || label == "G" || label == "w" || label == "g" ||
                 label == "⇧" || label == "⬆" || label == "⇪" ||
                 label == "⌫" || label == "⏎")
         val keyColor = if (fancyRed) {
             DiyPrefs.adjustBrightness(Color.parseColor("#C61E2D"), diyKbBrightness)
+        } else if (cuteAccent) {
+            DiyPrefs.adjustBrightness(PlushImages.cuteAccentColor(theme), diyKbBrightness)
         } else if (keyColorOverride != null) {
             keyColorOverride
         } else if (accentRow) {
@@ -711,17 +735,25 @@ class KeyboardService : InputMethodService() {
         } else {
             // v8 plush: alternating key colours unless the user set
             // their own DIY key colour.
-            val themeKey = if (theme.keyStyle == "Plush" &&
-                (keyIndex + rowIndex) % 3 == 0 && theme.altKeyColor.isNotEmpty()
-            ) {
-                theme.altKeyColor
+            if (theme.category == "Cute Plush" && diyKeyColor.isEmpty()) {
+                // v21 sample palette: cream alternating tinted keys.
+                DiyPrefs.adjustBrightness(
+                    PlushImages.cuteKeyColor(theme, keyIndex, rowIndex),
+                    diyKbBrightness
+                )
             } else {
-                theme.keyColor
+                val themeKey = if (theme.keyStyle == "Plush" &&
+                    (keyIndex + rowIndex) % 3 == 0 && theme.altKeyColor.isNotEmpty()
+                ) {
+                    theme.altKeyColor
+                } else {
+                    theme.keyColor
+                }
+                DiyPrefs.adjustBrightness(
+                    DiyPrefs.parseColorOr(diyKeyColor, Color.parseColor(themeKey)),
+                    diyKbBrightness
+                )
             }
-            DiyPrefs.adjustBrightness(
-                DiyPrefs.parseColorOr(diyKeyColor, Color.parseColor(themeKey)),
-                diyKbBrightness
-            )
         }
         val themeShape =
             if (diyKeyShape == "Theme") theme.keyStyle else diyKeyShape
@@ -731,7 +763,7 @@ class KeyboardService : InputMethodService() {
             themeShape
         }
         val radiusDp = when (effectiveShape) {
-            "Plush" -> 7 // v14 square puffy like card, not oval
+            "Plush" -> 10 // v21 puffier rounded-square like sample
             "Square" -> 2
             "Pill" -> 24
             "Rounded" -> 10
@@ -795,9 +827,16 @@ class KeyboardService : InputMethodService() {
             cornerRadius = dp(radiusDp).toFloat()
             setColor(blend(keyColor, Color.parseColor(theme.accent), 0.55f))
         }
+        // v20 Cute Plush: plush-textured key (fur/stitch/shadow)
+        // over the blurred sample scene, colours from the theme.
+        val normalDrawable: android.graphics.drawable.Drawable =
+            if (theme.category == "Cute Plush" && look == "Plush")
+                PlushImages.plushKey(keyColor, Color.parseColor(theme.accent),
+                    dp(radiusDp).toFloat())
+            else normal
         val states = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), pressed)
-            addState(intArrayOf(), normal)
+            addState(intArrayOf(), normalDrawable)
         }
         // v9: letter only in keys, big and fully visible on cream.
         return TextView(this).apply {
@@ -813,6 +852,8 @@ class KeyboardService : InputMethodService() {
                     DiyPrefs.parseColorOr(diyTextColor, Color.WHITE)
                 } else if (fancyRed) {
                     Color.WHITE
+                } else if (cuteAccent) {
+                    Color.parseColor("#3A2430")
                 } else if (textColorOverride != null) {
                     textColorOverride
                 } else if (accentRow) {

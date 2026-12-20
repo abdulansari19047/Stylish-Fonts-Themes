@@ -763,6 +763,18 @@ class MainActivity : Activity() {
         )
         // Mascot emoji only for non-image themes; v9 plush images
         // already have the mascot peeking from the corner.
+        if (theme.category == "Cute Plush") {
+            PlushImages.bitmap(this, PlushImages.mascotAsset(theme.imageAsset), 300)
+                ?.let { bmp ->
+                    frame.addView(ImageView(this).apply {
+                        setImageBitmap(bmp)
+                        layoutParams = FrameLayout.LayoutParams(dp(74), dp(90)).apply {
+                            gravity = Gravity.BOTTOM or Gravity.END
+                            setMargins(0, 0, 0, dp(24))
+                        }
+                    })
+                }
+        }
         if (!plushImage && theme.mascot.isNotEmpty()) {
             frame.addView(TextView(this).apply {
                 text = theme.mascot
@@ -808,12 +820,18 @@ class MainActivity : Activity() {
     ): TextView {
         val plush = theme.keyStyle == "Plush"
         // v11 Fancy: red accent char keys (W, G).
-        val fancyRed = theme.imageAsset.isNotEmpty() && !accentRow &&
+        val fancyRed = theme.category == "Fancy Keyboard" && !accentRow &&
+            (label == "W" || label == "G")
+        val cuteAccent = theme.category == "Cute Plush" && !accentRow &&
             (label == "W" || label == "G")
         val keyColor = if (fancyRed) {
             Color.parseColor("#C61E2D")
+        } else if (cuteAccent) {
+            PlushImages.cuteAccentColor(theme)
         } else if (accentRow) {
             Color.parseColor(Themes.numberRowColorHex(theme))
+        } else if (theme.category == "Cute Plush") {
+            PlushImages.cuteKeyColor(theme, keyIndex, rowIndex)
         } else if (plush && (keyIndex + rowIndex) % 3 == 0 &&
             theme.altKeyColor.isNotEmpty()
         ) {
@@ -878,13 +896,18 @@ class MainActivity : Activity() {
             setTextColor(
                 if (fancyRed) {
                     Color.WHITE
+                } else if (cuteAccent) {
+                    Color.parseColor("#3A2430")
                 } else if (accentRow) {
                     Color.parseColor(Themes.numberRowTextColorHex(theme))
                 } else {
                     Color.parseColor(theme.keyTextColor)
                 }
             )
-            background = gloss
+            background = if (theme.category == "Cute Plush" && plush)
+                PlushImages.plushKey(keyColor, Color.parseColor(theme.accent),
+                    dp(9).toFloat())
+            else gloss
             maxLines = 1
             ellipsize = null
             elevation = dp(2).toFloat()
